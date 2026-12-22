@@ -25,8 +25,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      contents: write
-      pull-requests: write
+      contents: write # auto-merge merges into main
+      pull-requests: write # turn on auto-merge for the pull request
     steps:
       - name: Read the update
         id: metadata

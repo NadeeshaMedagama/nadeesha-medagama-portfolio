@@ -31,9 +31,9 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      packages: write
-      id-token: write
-      attestations: write
+      packages: write # push the image to ghcr.io
+      id-token: write # sign the provenance attestation (Sigstore)
+      attestations: write # store the attestation
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
@@ -90,8 +90,9 @@ jobs:
             NEXT_PUBLIC_SITE_URL=${{ vars.SITE_URL }}
           provenance: mode=max
           sbom: true
-          cache-from: type=gha,scope=portfolio
-          cache-to: type=gha,scope=portfolio-release,mode=max
+          # No build cache: a published image is always built from scratch, so a
+          # cache written by another run cannot change it.
+          no-cache: true
 
       - name: Attest build provenance
         if: ${{ !github.event.repository.private }}

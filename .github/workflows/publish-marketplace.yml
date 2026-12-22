@@ -76,9 +76,12 @@ jobs:
           fi
           echo "action.yml: \"$name\", $icon/$color, ${#description}-character description."
 
+      # No caches in release workflows: a cache written by another run could
+      # change what is published.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+          package-manager-cache: false
 
       - name: Run the action on the valid example site
         id: valid
@@ -103,7 +106,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      contents: write
+      contents: write # push the moved major version tag
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

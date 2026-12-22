@@ -310,6 +310,8 @@ a clear error.
    Dependabot auto-merge waits for these checks and does nothing without them.
 5. After the first image is published: in the `ghcr.io` package's settings, make it
    public if anyone should be able to pull it.
+6. Settings, Security: turn on private vulnerability reporting, so reports reach you
+   as described in [SECURITY.md](SECURITY.md).
 
 **Making a release**
 
@@ -350,13 +352,11 @@ or later on the runner and nothing else.
   with:
     node-version: 24
 - run: npm ci && npm run build
-- uses: NadeeshaMedagama/Portfolio@v1
+- uses: NadeeshaMedagama/nadeesha-medagama-portfolio@v1
   with:
     directory: dist
     site-url: https://example.com
 ```
-
-Replace `NadeeshaMedagama/Portfolio` with the repository's real name once it is on GitHub.
 
 | Input           | Default                        | Meaning                                                                                                      |
 | --------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------ |
@@ -379,6 +379,12 @@ tags, the sitemap (including sitemap indexes), robots.txt and the manifest. It s
 pages marked `noindex`, resolves clean URLs (`/about` for `about.html`) and accepts
 JSON-LD as a single object, an array or a `@graph`. This site runs it in strict mode,
 which is the same check as `npm run seo:check`.
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for how to report a problem and what is in place.
+`tests/scripts.spec.ts`, `tests/preview-server.spec.ts` and the hostile-page tests in
+`tests/seo-standard.spec.ts` guard the fixes from the last security review.
 
 ## License
 
