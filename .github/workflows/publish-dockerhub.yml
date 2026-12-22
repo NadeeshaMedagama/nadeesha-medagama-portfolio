@@ -97,8 +97,9 @@ jobs:
             NEXT_PUBLIC_SITE_URL=${{ vars.SITE_URL }}
           provenance: mode=max
           sbom: true
-          cache-from: type=gha,scope=portfolio
-          cache-to: type=gha,scope=portfolio-release,mode=max
+          # No build cache: a published image is always built from scratch, so a
+          # cache written by another run cannot change it.
+          no-cache: true
 
       - name: Check the pushed image
         env:
