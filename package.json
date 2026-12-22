@@ -1,0 +1,54 @@
+{
+  "name": "nadeesha-medagama-portfolio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Nadeesha Medagama: professional software engineering portfolio",
+  "license": "MIT",
+  "author": "Nadeesha Medagama",
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "postbuild": "node scripts/seo/check.mjs",
+    "preview": "node scripts/serve.mjs",
+    "seo:check": "node scripts/seo/check.mjs",
+    "seo:dashboard": "node scripts/seo/dashboard.mjs --open",
+    "seo:vocabulary": "node scripts/seo/update-vocabulary.mjs",
+    "check:live": "node scripts/check-live.mjs",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "images": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/optimize-images.mjs",
+    "test": "playwright test",
+    "test:e2e": "playwright test",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run build && npm run test:e2e",
+    "screenshots": "node scripts/capture-project-screenshots.mjs"
+  },
+  "dependencies": {
+    "lucide-react": "^1.94.0",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@fontsource/plus-jakarta-sans": "^5.3.1",
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^10.17.0",
+    "eslint-config-next": "^16.5.3",
+    "node-html-parser": "^9.0.22",
+    "prettier": "^3.10.3",
+    "prettier-plugin-tailwindcss": "^0.8.1",
+    "schema-dts": "^2.1.0",
+    "sharp": "^0.35.6",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~6.0.3"
+  }
+}
