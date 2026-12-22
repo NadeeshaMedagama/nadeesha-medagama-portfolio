@@ -1,0 +1,13 @@
+{
+  "name": "seo-check",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Runtime dependencies of the SEO and schema check, installed by the GitHub Action in action.yml.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "node-html-parser": "9.0.22"
+  }
+}
