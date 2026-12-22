@@ -1,0 +1,116 @@
+name: Publish images to Docker Hub
+
+# Builds the nginx image of the site for amd64 and arm64 and pushes it to
+# Docker Hub when a release is published (or by hand for an existing tag).
+# Tags: 1.2.3, 1.2, 1 and latest (pre-releases get only their own version).
+#
+# Needs the repository secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN (a Docker
+# Hub access token with read and write access). The image is
+# DOCKERHUB_USERNAME/nadeesha-medagama-portfolio unless the repository
+# variable DOCKERHUB_REPOSITORY names another, such as myname/portfolio.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish, such as v1.2.0
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: publish-dockerhub-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Build and push
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_REPOSITORY: ${{ vars.DOCKERHUB_REPOSITORY }}
+    steps:
+      - name: Check the inputs and secrets
+        id: setup
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error title=Docker Hub::\"$TAG\" is not a version tag such as v1.2.0."
+            exit 1
+          fi
+          if [ -z "$DOCKERHUB_USERNAME" ] || [ -z "$DOCKERHUB_TOKEN" ]; then
+            echo "::error title=Docker Hub::Add the DOCKERHUB_USERNAME and DOCKERHUB_TOKEN repository secrets."
+            exit 1
+          fi
+          image="${DOCKERHUB_REPOSITORY:-$DOCKERHUB_USERNAME/nadeesha-medagama-portfolio}"
+          echo "image=docker.io/${image,,}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Image tags and labels
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ steps.setup.outputs.image }}
+          flavor: latest=false
+          tags: |
+            type=semver,pattern={{version}},value=${{ env.TAG }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ env.TAG }}
+            type=semver,pattern={{major}},value=${{ env.TAG }}
+            type=raw,value=latest,enable=${{ !contains(env.TAG, '-') }}
+          labels: |
+            org.opencontainers.image.title=Nadeesha Medagama portfolio
+            org.opencontainers.image.description=Static portfolio site served by nginx on port 8080
+
+      # The site is built once on the runner's architecture (the Dockerfile's
+      # build stage uses $BUILDPLATFORM); each platform only adds nginx, so no
+      # emulation is needed.
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+          build-args: |
+            NEXT_PUBLIC_SITE_URL=${{ vars.SITE_URL }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha,scope=portfolio
+          cache-to: type=gha,scope=portfolio-release,mode=max
+
+      - name: Check the pushed image
+        env:
+          IMAGE: ${{ steps.setup.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          docker run --detach --name portfolio --publish 8080:8080 --read-only --tmpfs /tmp "$IMAGE@$DIGEST"
+          scripts/docker/smoke-test.sh http://127.0.0.1:8080
+          {
+            echo "## Published to Docker Hub"
+            echo
+            echo "\`$IMAGE@$DIGEST\`"
+            echo
+            echo "Run it with \`docker run --rm -p 8080:8080 $IMAGE:${TAG#v}\`."
+          } >> "$GITHUB_STEP_SUMMARY"
