@@ -1,0 +1,40 @@
+name: Copilot code review
+
+# Asks Copilot to review each pull request when it opens or leaves draft.
+# Copilot follows .github/copilot-instructions.md.
+#
+# Needs the repository secret COPILOT_REVIEW_TOKEN: a fine-grained personal
+# access token of an account with a Copilot plan that includes code review,
+# with "Pull requests: read and write" on this repository. Without it the job
+# skips with a notice. To review every push as well, use a ruleset instead
+# (Settings > Rules > "Automatically request Copilot code review"), and then
+# turn this workflow off so reviews are not requested twice.
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+
+permissions: {}
+
+concurrency:
+  group: copilot-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  request:
+    name: Request a Copilot review
+    if: github.event.pull_request.draft == false && github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Request the review
+        env:
+          GH_TOKEN: ${{ secrets.COPILOT_REVIEW_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice title=Copilot review::Skipped: add the COPILOT_REVIEW_TOKEN secret to request Copilot reviews automatically."
+            exit 0
+          fi
+          gh pr edit "$PR_URL" --add-reviewer @copilot
+          echo "Requested a Copilot review on $PR_URL" >> "$GITHUB_STEP_SUMMARY"
