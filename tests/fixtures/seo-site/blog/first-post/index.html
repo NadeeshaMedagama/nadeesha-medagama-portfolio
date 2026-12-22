@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Our first post | Example Studio</title>
+    <meta
+      name="description"
+      content="The first post on the Example Studio blog: an article page in the SEO and schema check's test fixture."
+    />
+    <link rel="canonical" href="https://example.com/blog/first-post/" />
+    <meta property="og:title" content="Our first post" />
+    <meta property="og:type" content="article" />
+    <meta property="og:url" content="https://example.com/blog/first-post/" />
+    <meta property="og:image" content="https://example.com/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "BlogPosting",
+            "@id": "https://example.com/blog/first-post/#post",
+            "headline": "Our first post",
+            "datePublished": "2026-03-01T09:00:00+00:00",
+            "dateModified": "2026-03-02",
+            "author": {
+              "@type": "Person",
+              "name": "Alex Example",
+              "url": "https://example.com/about"
+            },
+            "image": "https://example.com/og.png",
+            "publisher": { "@id": "https://example.com/#org" }
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://example.com/" },
+              { "@type": "ListItem", "position": 2, "name": "Our first post" }
+            ]
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <nav><a href="/">Home</a> › Our first post</nav>
+    <h1>Our first post</h1>
+    <p>By <a href="/about">Alex Example</a>.</p>
+  </body>
+</html>
