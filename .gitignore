@@ -1,0 +1,29 @@
+# dependencies
+node_modules/
+
+# Next.js build output
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# test output
+playwright-report/
+test-results/
+blob-report/
+
+# environment
+.env*
+!.env.example
+
+# OS / editor
+.DS_Store
+*.log
+
+# private source files (CV, original photo)
+docs/
+
+# SEO dashboard (generated locally)
+seo-report/
+# Vercel CLI project link
+.vercel/
