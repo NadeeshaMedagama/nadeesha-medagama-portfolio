@@ -1,0 +1,107 @@
+name: Static Site SEO and Schema Check
+description: Check a built static site's head tags, schema.org structured data, Google rich result rules, sitemap and robots.txt.
+author: Nadeesha Medagama
+
+branding:
+  icon: check-circle
+  color: blue
+
+inputs:
+  directory:
+    description: Folder that holds the built site (HTML files), relative to the workspace.
+    required: false
+    default: out
+  site-url:
+    description: The site's public address, such as https://example.com. Every page must use it. Empty uses the home page's canonical URL.
+    required: false
+    default: ""
+  mode:
+    description: >-
+      standard: broken markup and Google requirements are errors, recommendations are warnings.
+      strict: every finding is an error, and the conventions of the site this action comes from apply too.
+    required: false
+    default: standard
+  require:
+    description: Site files that must exist, separated by commas. Any of sitemap, robots, llms, manifest, favicon. Empty requires none.
+    required: false
+    default: sitemap,robots
+  social-cards:
+    description: Check Open Graph and Twitter card tags (true or false).
+    required: false
+    default: "true"
+  og-image-size:
+    description: The exact size every og:image must have, such as 1200x630. Empty allows any size.
+    required: false
+    default: ""
+  error-pages:
+    description: Paths of error pages, separated by commas. They are not checked as pages. A path ending in / covers everything below it.
+    required: false
+    default: /404.html,/404/,/_not-found/
+  fail-on:
+    description: "When the step fails: error (any error), warning (any error or warning) or never."
+    required: false
+    default: error
+  report-file:
+    description: Where to write the full report as JSON, relative to the workspace. Empty writes none.
+    required: false
+    default: ""
+
+outputs:
+  errors:
+    description: The number of errors.
+    value: ${{ steps.check.outputs.errors }}
+  warnings:
+    description: The number of warnings.
+    value: ${{ steps.check.outputs.warnings }}
+  pages:
+    description: The number of pages checked.
+    value: ${{ steps.check.outputs.pages }}
+
+runs:
+  using: composite
+  steps:
+    - name: Check Node.js
+      shell: bash
+      run: |
+        if ! command -v node >/dev/null 2>&1; then
+          echo "::error title=SEO check::Node.js 20 or later is needed. Add actions/setup-node before this step."
+          exit 1
+        fi
+        major="$(node -p 'process.versions.node.split(".")[0]')"
+        if [ "$major" -lt 20 ]; then
+          echo "::error title=SEO check::Node.js 20 or later is needed, found $(node --version). Add actions/setup-node before this step."
+          exit 1
+        fi
+
+    - name: Install the checker
+      shell: bash
+      run: npm ci --prefix "$GITHUB_ACTION_PATH/scripts/seo" --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error
+
+    - name: Check the site
+      id: check
+      shell: bash
+      env:
+        SEO_CHECK_HOME: ${{ github.action_path }}
+        NEXT_PUBLIC_SITE_URL: ""
+        INPUT_DIRECTORY: ${{ inputs.directory }}
+        INPUT_SITE_URL: ${{ inputs.site-url }}
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_REQUIRE: ${{ inputs.require }}
+        INPUT_SOCIAL_CARDS: ${{ inputs.social-cards }}
+        INPUT_OG_IMAGE_SIZE: ${{ inputs.og-image-size }}
+        INPUT_ERROR_PAGES: ${{ inputs.error-pages }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_REPORT_FILE: ${{ inputs.report-file }}
+      run: |
+        args=(
+          --dir "$INPUT_DIRECTORY"
+          --mode "$INPUT_MODE"
+          --require "$INPUT_REQUIRE"
+          --social-cards "$INPUT_SOCIAL_CARDS"
+          --og-image-size "$INPUT_OG_IMAGE_SIZE"
+          --error-pages "$INPUT_ERROR_PAGES"
+          --fail-on "$INPUT_FAIL_ON"
+        )
+        if [ -n "$INPUT_SITE_URL" ]; then args+=(--site-url "$INPUT_SITE_URL"); fi
+        if [ -n "$INPUT_REPORT_FILE" ]; then args+=(--report-file "$INPUT_REPORT_FILE"); fi
+        node "$GITHUB_ACTION_PATH/scripts/seo/check.mjs" "${args[@]}"
