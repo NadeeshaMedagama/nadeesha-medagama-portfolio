@@ -1,0 +1,32 @@
+# Only what the build needs goes into the image's build context.
+
+# private source files (CV, original photo, logo source): never leave this machine
+docs/
+
+# dependencies and build output (rebuilt inside the image)
+node_modules/
+**/node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# secrets and local settings
+.env
+.env.*
+!.env.example
+.vercel/
+
+# version control, CI and editors
+.git/
+.github/
+.idea/
+.vscode/
+.DS_Store
+*.log
+
+# reports and test output
+seo-report/
+test-results/
+playwright-report/
+blob-report/
