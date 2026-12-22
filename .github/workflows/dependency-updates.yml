@@ -1,0 +1,124 @@
+name: Dependency updates
+
+# Every week: refreshes package-lock.json within the ranges in package.json
+# (including indirect dependencies Dependabot does not touch), applies
+# `npm audit fix` without breaking changes, and updates the pinned schema.org
+# vocabulary the SEO check uses. Opens or updates one pull request with the
+# result, then runs CI on it.
+#
+# Needs "Allow GitHub Actions to create and approve pull requests" in
+# Settings > Actions > General.
+
+on:
+  schedule:
+    - cron: "0 1 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: dependency-updates
+  cancel-in-progress: false
+
+env:
+  BRANCH: automation/dependency-updates
+
+jobs:
+  update:
+    name: Update dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      # --ignore-scripts: install scripts of updated packages never run in this
+      # job, which holds a token that can push. CI runs them without one.
+      - name: Refresh package-lock.json
+        run: |
+          cp package-lock.json "$RUNNER_TEMP/package-lock.before.json"
+          npm update --ignore-scripts --no-audit --no-fund
+          npm audit fix --ignore-scripts --no-fund || echo "::warning title=npm audit::Some advisories need a breaking update; see the job log."
+          npm update --prefix scripts/seo --ignore-scripts --no-audit --no-fund
+
+      - name: Update the schema.org vocabulary
+        run: npm run seo:vocabulary
+
+      - name: Describe the changes
+        id: changes
+        run: |
+          if git diff --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Nothing to update." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          node --input-type=module - "$RUNNER_TEMP/package-lock.before.json" > "$RUNNER_TEMP/body.md" <<'SCRIPT'
+          import { readFileSync } from "node:fs";
+          import { execFileSync } from "node:child_process";
+          const before = JSON.parse(readFileSync(process.argv[2], "utf8")).packages;
+          const after = JSON.parse(readFileSync("package-lock.json", "utf8")).packages;
+          const direct = new Set(
+            Object.keys({ ...after[""].dependencies, ...after[""].devDependencies }).map(
+              (name) => `node_modules/${name}`,
+            ),
+          );
+          const rows = [];
+          let indirect = 0;
+          for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+            if (!key) continue;
+            const was = before[key]?.version ?? "added";
+            const now = after[key]?.version ?? "removed";
+            if (was === now) continue;
+            if (direct.has(key)) rows.push(`| ${key.slice("node_modules/".length)} | ${was} | ${now} |`);
+            else indirect += 1;
+          }
+          const files = execFileSync("git", ["diff", "--stat"], { encoding: "utf8" });
+          console.log("Weekly update from the Dependency updates workflow.\n");
+          if (rows.length) {
+            console.log("| Direct dependency | Was | Now |\n| --- | --- | --- |");
+            console.log(rows.join("\n") + "\n");
+          }
+          console.log(`Indirect packages changed: ${indirect}.\n`);
+          console.log("```\n" + files.trim() + "\n```\n");
+          console.log("CI runs on this branch. Merge when it passes.");
+          SCRIPT
+          cat "$RUNNER_TEMP/body.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Push the branch and open or update the pull request
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --create "$BRANCH"
+          git add --all
+          git commit --quiet --message "deps: weekly dependency and vocabulary update"
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            push --force "https://github.com/$REPOSITORY.git" "HEAD:refs/heads/$BRANCH"
+
+          number="$(gh pr list --repo "$REPOSITORY" --head "$BRANCH" --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --repo "$REPOSITORY" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --repo "$REPOSITORY" --base "$BASE_BRANCH" --head "$BRANCH" \
+              --title "deps: weekly dependency and vocabulary update" \
+              --body-file "$RUNNER_TEMP/body.md"
+          fi
+          # Changes pushed with this workflow's token do not start other
+          # workflows on their own, so start the required checks by hand.
+          gh workflow run ci.yml --repo "$REPOSITORY" --ref "$BRANCH"
+          gh workflow run codeql.yml --repo "$REPOSITORY" --ref "$BRANCH"

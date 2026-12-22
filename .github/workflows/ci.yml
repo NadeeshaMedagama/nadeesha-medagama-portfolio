@@ -1,0 +1,206 @@
+name: CI/CD pipeline
+
+# Checks every change: types, lint, formatting, the build (which runs the
+# strict SEO check), the end-to-end tests, the GitHub Action, the Docker image
+# and, on pull requests, the dependencies it adds. Release runs this workflow
+# before a release.
+#
+# Deployments are made by Vercel's GitHub connection, not here: a preview for
+# each pull request, and production for each merge to main. Make these checks
+# required on main so only checked changes go live.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CI: true
+  NEXT_TELEMETRY_DISABLED: 1
+
+jobs:
+  quality:
+    name: Types, lint and formatting
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+
+  build:
+    name: Build and SEO check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # postbuild runs the strict SEO check, with annotations and a job summary.
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_SITE_URL: ${{ vars.SITE_URL }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: site
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
+
+  e2e:
+    name: End-to-end tests
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: out/
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-results
+          path: test-results/
+          retention-days: 7
+
+  action:
+    name: GitHub Action self-test
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+          path: out/
+
+      - name: This site, with this project's strict rules
+        id: strict
+        uses: ./
+        with:
+          directory: out
+          mode: strict
+          require: sitemap,robots,llms,manifest,favicon
+          og-image-size: 1200x630
+          site-url: ${{ vars.SITE_URL }}
+
+      - name: A valid example site, standard rules
+        id: standard
+        uses: ./
+        with:
+          directory: tests/fixtures/seo-site
+          report-file: seo-standard-report.json
+
+      - name: Break the example site
+        run: |
+          cp -R tests/fixtures/seo-site "$RUNNER_TEMP/broken-site"
+          sed -i 's|^Allow: /$|Disallow: /|' "$RUNNER_TEMP/broken-site/robots.txt"
+          sed -i 's|"dateCreated": "2026-01-10"|"dateCreated": "10/01/2026"|' "$RUNNER_TEMP/broken-site/about.html"
+
+      - name: A broken example site must fail
+        id: broken
+        continue-on-error: true
+        uses: ./
+        with:
+          directory: ${{ runner.temp }}/broken-site
+
+      - name: Check the results
+        env:
+          STRICT_ERRORS: ${{ steps.strict.outputs.errors }}
+          STRICT_PAGES: ${{ steps.strict.outputs.pages }}
+          STANDARD_ERRORS: ${{ steps.standard.outputs.errors }}
+          STANDARD_WARNINGS: ${{ steps.standard.outputs.warnings }}
+          BROKEN_OUTCOME: ${{ steps.broken.outcome }}
+          BROKEN_ERRORS: ${{ steps.broken.outputs.errors }}
+        run: |
+          set -u
+          fail() { echo "::error title=Action self-test::$1"; exit 1; }
+          [ "$STRICT_ERRORS" = "0" ] || fail "strict run reported $STRICT_ERRORS errors"
+          [ "$STRICT_PAGES" -gt 0 ] || fail "strict run checked no pages"
+          [ "$STANDARD_ERRORS" = "0" ] || fail "standard run reported $STANDARD_ERRORS errors"
+          [ "$STANDARD_WARNINGS" -gt 0 ] || fail "standard run reported no warnings"
+          [ -s seo-standard-report.json ] || fail "report-file was not written"
+          [ "$BROKEN_OUTCOME" = "failure" ] || fail "the broken site did not fail (outcome $BROKEN_OUTCOME)"
+          [ "$BROKEN_ERRORS" -ge 2 ] || fail "the broken site reported $BROKEN_ERRORS errors, expected at least 2"
+          echo "The action passed a valid site, failed a broken one and wrote its outputs."
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          push: false
+          tags: portfolio:ci
+          build-args: |
+            NEXT_PUBLIC_SITE_URL=${{ vars.SITE_URL }}
+          cache-from: type=gha,scope=portfolio
+          cache-to: type=gha,scope=portfolio,mode=max
+      - name: Run and check the container
+        run: |
+          docker run --detach --name portfolio --publish 8080:8080 --read-only --tmpfs /tmp portfolio:ci
+          scripts/docker/smoke-test.sh http://127.0.0.1:8080
+      - name: Container logs
+        if: always()
+        run: docker logs portfolio || true
+
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate

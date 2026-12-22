@@ -1,0 +1,62 @@
+# Dependabot version updates. Patch and minor npm and GitHub Actions updates
+# are merged automatically once CI passes (.github/workflows/dependabot-auto-merge.yml);
+# major updates and base image updates wait for a person.
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directories:
+      - /
+      - /scripts/seo
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Colombo
+    open-pull-requests-limit: 10
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: deps
+      prefix-development: deps-dev
+    groups:
+      npm-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Colombo
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: ci
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Colombo
+    commit-message:
+      prefix: docker
+    ignore:
+      # Stay on Node.js 24, the version Vercel builds with, and on nginx's stable
+      # (even-numbered) line; move up by hand when Vercel does.
+      - dependency-name: node
+        update-types:
+          - version-update:semver-major
+      - dependency-name: nginxinc/nginx-unprivileged
+        update-types:
+          - version-update:semver-minor
+          - version-update:semver-major
