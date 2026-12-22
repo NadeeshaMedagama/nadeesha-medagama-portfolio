@@ -21,6 +21,7 @@
  * errors, warnings and pages. What it checks is listed in lib/audit.mjs,
  * lib/validate-jsonld.mjs and lib/google-rules.mjs.
  */
+import { randomUUID } from "node:crypto";
 import { appendFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -50,9 +51,18 @@ const flag = (value, name) => {
   if (!["true", "false"].includes(value)) throw new Error(`--${name} must be true or false.`);
   return value === "true";
 };
+const inActions = process.env.GITHUB_ACTIONS === "true";
+// Text from the checked pages ends up in this output. Line breaks and control
+// characters become spaces, so a page can never start a line of its own (in
+// GitHub Actions, a line starting with "::" is a workflow command).
+const clean = (text) =>
+  String(text ?? "").replace(/[\u0000-\u0008\u000a-\u001f\u007f-\u009f\u2028\u2029]/g, " ");
+const escapeData = (text) =>
+  String(text).replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+const escapeProperty = (text) => escapeData(text).replace(/:/g, "%3A").replace(/,/g, "%2C");
 const fail = (message) => {
-  console.error(`SEO check: ${message}`);
-  if (process.env.GITHUB_ACTIONS === "true") console.log(`::error title=SEO check::${message}`);
+  console.error(`SEO check: ${clean(message)}`);
+  if (inActions) console.log(`::error title=SEO check::${escapeData(message)}`);
   process.exit(2);
 };
 
@@ -88,14 +98,18 @@ const mark = (issues) =>
       ? yellow("!")
       : green("✓");
 
+// In GitHub Actions, nothing in the readable report is read as a workflow
+// command, whatever the pages contain; annotations follow after it.
+const resume = randomUUID();
+if (inActions) console.log(`::stop-commands::${resume}`);
 console.log(
-  `\nSEO check  ${report.origin}  ${dim(`(${report.mode}, schema.org ${report.vocabularyVersion})`)}\n`,
+  `\nSEO check  ${clean(report.origin)}  ${dim(`(${report.mode}, schema.org ${report.vocabularyVersion})`)}\n`,
 );
 const indexable = report.pages.filter((page) => page.indexable);
 for (const page of indexable) {
   const features = page.features.length ? page.features.join(", ") : "no rich results";
   console.log(
-    `  ${mark(page.issues)} ${page.path.padEnd(32)} ${features.padEnd(30)} ${dim(`${page.nodes.length} entities`)}`,
+    `  ${mark(page.issues)} ${clean(page.path).padEnd(32)} ${features.padEnd(30)} ${dim(`${page.nodes.length} entities`)}`,
   );
 }
 const skipped = report.pages.filter((page) => !page.indexable);
@@ -122,9 +136,9 @@ for (const [label, group, paintLevel] of [
   if (!group.length) continue;
   console.log(`\n${paintLevel(`${group.length} ${label}${group.length === 1 ? "" : "s"}:`)}`);
   for (const problem of group) {
-    const at = problem.at !== problem.where ? dim(`${problem.at}: `) : "";
+    const at = problem.at !== problem.where ? dim(`${clean(problem.at)}: `) : "";
     console.log(
-      `  ${paintLevel("•")} ${problem.where} ${dim(`[${problem.rule}]`)} ${at}${problem.message}`,
+      `  ${paintLevel("•")} ${clean(problem.where)} ${dim(`[${problem.rule}]`)} ${at}${clean(problem.message)}`,
     );
   }
 }
@@ -136,13 +150,11 @@ if (!problems.length) {
   );
 }
 console.log("");
+if (inActions) console.log(`::${resume}::`);
 
 // ---- GitHub Actions ----
-if (process.env.GITHUB_ACTIONS === "true") {
+if (inActions) {
   const workspace = process.env.GITHUB_WORKSPACE || process.cwd();
-  const escapeData = (text) =>
-    String(text).replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
-  const escapeProperty = (text) => escapeData(text).replace(/:/g, "%3A").replace(/,/g, "%2C");
   const siteDir = resolve(args.dir);
   for (const problem of problems) {
     const siteFile =
@@ -167,19 +179,22 @@ if (process.env.GITHUB_ACTIONS === "true") {
     );
   }
   if (process.env.GITHUB_STEP_SUMMARY) {
-    const cell = (text) => String(text).replace(/\|/g, "\\|").replace(/\n/g, " ");
+    // Markdown table cells: no line breaks, pipes escaped, no HTML from the pages.
+    const cell = (text) =>
+      clean(text).replace(/\|/g, "\\|").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const code = (text) => `\`${clean(text).replace(/`/g, "'").replace(/\|/g, "\\|")}\``;
     const status = (issues) =>
       issues.some((issue) => issue.level === "error") ? "❌" : issues.length ? "⚠️" : "✅";
     const lines = [
       `## SEO and schema check: ${errors.length ? "❌" : "✅"} ${errors.length} error${errors.length === 1 ? "" : "s"}, ${warnings.length} warning${warnings.length === 1 ? "" : "s"}`,
       "",
-      `${report.origin} · ${report.mode} mode · schema.org ${report.vocabularyVersion} · ${report.totals.pages} pages · ${report.totals.entities} entities`,
+      `${cell(report.origin)} · ${report.mode} mode · schema.org ${report.vocabularyVersion} · ${report.totals.pages} pages · ${report.totals.entities} entities`,
       "",
       "| | Page | Google features | Entities |",
       "| --- | --- | --- | --- |",
       ...indexable.map(
         (page) =>
-          `| ${status(page.issues)} | \`${cell(page.path)}\` | ${cell(page.features.join(", ") || "none")} | ${page.nodes.length} |`,
+          `| ${status(page.issues)} | ${code(page.path)} | ${cell(page.features.join(", ") || "none")} | ${page.nodes.length} |`,
       ),
       `| ${status(report.site.issues)} | site files | | |`,
       "",
@@ -188,7 +203,7 @@ if (process.env.GITHUB_ACTIONS === "true") {
       lines.push("| Level | Where | Rule | Problem |", "| --- | --- | --- | --- |");
       for (const problem of [...errors, ...warnings].slice(0, 200)) {
         lines.push(
-          `| ${problem.level} | \`${cell(problem.where)}\` | \`${problem.rule}\` | ${cell(problem.message)} |`,
+          `| ${problem.level} | ${code(problem.where)} | \`${problem.rule}\` | ${cell(problem.message)} |`,
         );
       }
       if (problems.length > 200) lines.push("", `${problems.length - 200} more in the log.`);
