@@ -1,0 +1,63 @@
+name: Deploy production check
+
+# Vercel deploys main to production through its GitHub connection. When Vercel
+# reports that a production deployment succeeded (or that a deployment was
+# promoted, for example by a rollback), this workflow checks the live site with
+# scripts/check-live.mjs: every page in the sitemap, the security and cache
+# headers, the trailing-slash redirect, the 404 page and the site files.
+# Run it by hand to check production at any time. It needs no secrets.
+#
+# Vercel sends these repository_dispatch events by itself once the repository
+# is connected. GitHub runs this workflow for them only from the default branch.
+
+on:
+  repository_dispatch:
+    types: [vercel.deployment.success, vercel.deployment.promoted]
+  workflow_dispatch:
+
+run-name: >-
+  ${{ github.event_name == 'repository_dispatch'
+  && format('Production check of {0} ({1})', github.event.client_payload.git.shortSha, github.event.action)
+  || 'Production check' }}
+
+permissions: {}
+
+concurrency:
+  group: deploy-production-check-${{ github.event.client_payload.git.sha || github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check the live site
+    # Vercel sends events for preview deployments too; those are behind
+    # Vercel Authentication, so only production is checked.
+    if: github.event_name == 'workflow_dispatch' || github.event.client_payload.environment == 'production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      SITE_URL: ${{ vars.SITE_URL || 'https://nadeesha-medagama.vercel.app' }}
+    steps:
+      # The deployed commit's own check script and headers, not main's.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.client_payload.git.sha || github.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Check the live site
+        env:
+          DEPLOYMENT_URL: ${{ github.event.client_payload.url }}
+          COMMIT: ${{ github.event.client_payload.git.sha || github.sha }}
+        run: |
+          {
+            echo "Commit: \`$COMMIT\`"
+            if [ -n "$DEPLOYMENT_URL" ]; then echo "Deployment: $DEPLOYMENT_URL"; fi
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          # The domain can take a moment to point at a new deployment.
+          node scripts/check-live.mjs "$SITE_URL" --site-url "$SITE_URL" --wait 120
