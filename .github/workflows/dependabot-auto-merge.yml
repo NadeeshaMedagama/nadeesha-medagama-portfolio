@@ -1,0 +1,58 @@
+name: Dependabot auto-merge
+
+# Turns on auto-merge for Dependabot's patch and minor npm and GitHub Actions
+# updates, so they merge by themselves once the required checks pass. Major
+# updates and Docker base image updates wait for a person.
+#
+# Needs "Allow auto-merge" in the repository settings and a branch ruleset (or
+# branch protection) on main with required status checks. Without required
+# checks auto-merge would merge before CI finishes, so the job skips instead.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions: {}
+
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  auto-merge:
+    name: Enable auto-merge
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Read the update
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Enable auto-merge for patch and minor updates
+        if: >-
+          (steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
+           steps.metadata.outputs.update-type == 'version-update:semver-minor') &&
+          (steps.metadata.outputs.package-ecosystem == 'npm_and_yarn' ||
+           steps.metadata.outputs.package-ecosystem == 'github_actions')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          REPOSITORY: ${{ github.repository }}
+          BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
+          UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
+          DEPENDENCIES: ${{ steps.metadata.outputs.dependency-names }}
+        run: |
+          ruleset_checks="$(gh api "repos/$REPOSITORY/rules/branches/$BASE_BRANCH" --jq '[.[] | select(.type == "required_status_checks")] | length')"
+          classic_checks="$(gh api "repos/$REPOSITORY/branches/$BASE_BRANCH" --jq '(.protection.required_status_checks.contexts // []) | length')"
+          if [ "$ruleset_checks" = "0" ] && [ "$classic_checks" = "0" ]; then
+            echo "::warning title=Dependabot auto-merge::Skipped: $BASE_BRANCH has no required status checks, so auto-merge would not wait for CI. Add a branch ruleset with required checks."
+            exit 0
+          fi
+          gh pr merge --auto --squash "$PR_URL"
+          echo "Auto-merge enabled for $DEPENDENCIES ($UPDATE_TYPE)." >> "$GITHUB_STEP_SUMMARY"
