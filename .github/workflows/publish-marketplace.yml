@@ -1,0 +1,135 @@
+name: Publish Marketplace
+
+# Gets the GitHub Action in action.yml ready for the Marketplace when a release
+# is published: checks its metadata, runs it on the example sites, and moves
+# the major version tag (v1 for v1.4.2) so users of `@v1` get the release.
+#
+# GitHub lists the release on the Marketplace only when "Publish this Action to
+# the GitHub Marketplace" is ticked on the release before publishing. That
+# needs a public repository, two-factor authentication on your account, and
+# the Marketplace Developer Agreement accepted once. There is no API for that
+# step.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, such as v1.2.0
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: publish-marketplace
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  validate:
+    name: Check the action
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check the tag
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error title=Marketplace::\"$TAG\" is not a version tag such as v1.2.0."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+
+      - name: Check action.yml
+        env:
+          PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          set -u
+          fail() { echo "::error file=action.yml,title=Marketplace::$1"; exit 1; }
+          [ -f action.yml ] || fail "action.yml must be at the repository root."
+          [ ! -f action.yaml ] || fail "Keep one metadata file: remove action.yaml."
+          name="$(yq '.name // ""' action.yml)"
+          description="$(yq '.description // ""' action.yml)"
+          icon="$(yq '.branding.icon // ""' action.yml)"
+          color="$(yq '.branding.color // ""' action.yml)"
+          using="$(yq '.runs.using // ""' action.yml)"
+          [ -n "$name" ] || fail "action.yml needs a name."
+          [ -n "$description" ] || fail "action.yml needs a description."
+          [ "${#description}" -le 125 ] || fail "The description is ${#description} characters; the Marketplace shows 125."
+          [ -n "$icon" ] || fail "action.yml needs branding.icon."
+          case "$color" in
+            white | black | yellow | blue | green | orange | red | purple | gray-dark) ;;
+            *) fail "branding.color \"$color\" is not a Marketplace colour." ;;
+          esac
+          [ "$using" = "composite" ] || fail "runs.using is \"$using\", expected composite."
+          if [ "$PRIVATE" = "true" ]; then
+            echo "::warning title=Marketplace::This repository is private. The Marketplace lists actions from public repositories only."
+          fi
+          echo "action.yml: \"$name\", $icon/$color, ${#description}-character description."
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Run the action on the valid example site
+        id: valid
+        uses: ./
+        with:
+          directory: tests/fixtures/seo-site
+
+      - name: Check the result
+        env:
+          ERRORS: ${{ steps.valid.outputs.errors }}
+          PAGES: ${{ steps.valid.outputs.pages }}
+        run: |
+          if [ "$ERRORS" != "0" ] || [ "$PAGES" -lt 1 ]; then
+            echo "::error title=Marketplace::The action reported $ERRORS errors on $PAGES pages of the valid example site."
+            exit 1
+          fi
+
+  major-tag:
+    name: Move the major version tag
+    needs: validate
+    if: ${{ !contains(github.event.release.tag_name || inputs.tag, '-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      - name: Point the major tag at this release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          major="${TAG%%.*}"
+          git tag --force "$major" HEAD
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            push --force "https://github.com/$REPOSITORY.git" "refs/tags/$major"
+          {
+            echo "## $TAG is ready for the Marketplace"
+            echo
+            echo "\`$major\` now points at $TAG. Use the action with:"
+            echo
+            echo '```yaml'
+            echo "- uses: $REPOSITORY@$major"
+            echo "  with:"
+            echo "    directory: out"
+            echo '```'
+            echo
+            echo "If the release was published without \"Publish this Action to the GitHub Marketplace\" ticked, edit the release, tick it and update the release."
+          } >> "$GITHUB_STEP_SUMMARY"
