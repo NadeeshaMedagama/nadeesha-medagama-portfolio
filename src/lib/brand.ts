@@ -20,8 +20,8 @@
 export const LOGO_INK = "#131313";
 export const LOGO_PAPER = "#FFFFFF";
 
-/** Centre line of the N's outline. */
-const N_OUTLINE =
+/** Centre line of the N's outline. The 3D logo in the immersive scene is extruded from it too. */
+export const N_OUTLINE =
   "M337.5 342.5H420.5L615 600.6V400Q615 359 575 359V342.5H686.5V359Q646 359 646 400V682H616.5L409 407V624.5Q409 665.5 449 665.5V682H338V665.5Q378 665.5 378 624.5V400Q378 359 337.5 359Z";
 
 export type LogoVersion = "detail" | "solid";
