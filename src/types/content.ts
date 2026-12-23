@@ -34,7 +34,7 @@ export interface Profile {
     github: string;
     linkedin: string;
     medium: string;
-    /** Personal profiles: linked from the footer only. */
+    /** Personal profiles: linked from the footer only, and listed in the JSON-LD sameAs. */
     instagram: string;
     facebook: string;
   };
