@@ -2,7 +2,7 @@
  * Checks a running copy of the site over HTTP: the production site after
  * Vercel deploys it, or the local preview.
  *
- *   node scripts/check-live.mjs https://nadeesha-medagama.vercel.app
+ *   node scripts/check-live.mjs https://www.nadeesham.dev
  *   node scripts/check-live.mjs http://localhost:4173          (npm run preview first)
  *
  * Options:
