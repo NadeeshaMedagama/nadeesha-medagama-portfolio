@@ -20,6 +20,8 @@ export type GlanceIcon = "education" | "experience" | "research" | "location";
 
 export interface Profile {
   name: string;
+  /** The short name Nadeesha also goes by, as in the domain: structured data only. */
+  handle: string;
   initials: string;
   /** Primary professional identity, as on the CV. */
   role: string;

@@ -37,6 +37,40 @@ export function smoothingWheel(): boolean {
   return Boolean(current?.options.smoothWheel);
 }
 
+/** How a link glides with Lenis: quick at first, then settling gently. */
+export const GLIDE = { duration: 1.4, easing: (t: number) => 1 - Math.pow(1 - t, 4) };
+
+/**
+ * Moves keyboard focus to `target` without scrolling, as following an in-page
+ * link does, so the next Tab starts from there. An element that cannot take
+ * focus gets tabindex="-1" until focus leaves it.
+ */
+export function focusWithoutScroll(target: HTMLElement) {
+  if (!target.hasAttribute("tabindex")) {
+    target.setAttribute("tabindex", "-1");
+    target.addEventListener("blur", () => target.removeAttribute("tabindex"), { once: true });
+  }
+  target.focus({ preventScroll: true });
+}
+
+/**
+ * Back to the top of this page, like the footer's "Back to top" link: a
+ * glide with Lenis, the browser's smooth scrolling on touch screens, a jump
+ * with reduced motion. A #chapter in the address is dropped (as a new history
+ * entry, like any link) and focus moves to the top of the page.
+ */
+export function scrollToTop() {
+  if (current) {
+    current.scrollTo(0, GLIDE);
+  } else {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reduce ? "instant" : "smooth" });
+  }
+  const { pathname, search, hash } = window.location;
+  if (hash) window.history.pushState(null, "", pathname + search);
+  focusWithoutScroll(document.body);
+}
+
 /**
  * The time of this frame, in milliseconds, for anything that moves: the
  * timestamp the browser gives requestAnimationFrame, which GSAP's ticker

@@ -16,7 +16,7 @@ import type {
 import { community, education } from "@/content/education";
 import { profile } from "@/content/profile";
 import { skills } from "@/content/skills";
-import { absoluteUrl, siteDescription, siteLanguage, siteName } from "@/lib/site";
+import { absoluteUrl, siteDescription, siteLanguage, siteName, siteUrl } from "@/lib/site";
 import { portraits, type CaseStudySeoPage, type ProfileSeoPage, type SeoImage } from "./pages";
 
 /**
@@ -63,7 +63,15 @@ function website(): WebSite {
     "@id": ids.website,
     url: absoluteUrl("/"),
     name: siteName,
-    alternateName: `${siteName} portfolio`,
+    // Other names search engines may show for the site: its domain (no "www."),
+    // the handle in it, and a descriptive one.
+    alternateName: [
+      ...new Set([
+        new URL(siteUrl).hostname.replace(/^www\./, ""),
+        profile.handle,
+        `${siteName} portfolio`,
+      ]),
+    ],
     description: siteDescription,
     inLanguage: siteLanguage,
     publisher: ref(ids.person),
@@ -92,6 +100,7 @@ function person(): Person {
     "@type": "Person",
     "@id": ids.person,
     name: profile.name,
+    alternateName: profile.handle,
     givenName,
     familyName: rest.join(" "),
     description: profile.intro,

@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
-import { frameTime, setLenis } from "@/lib/smoothScroll";
+import { focusWithoutScroll, frameTime, GLIDE, setLenis } from "@/lib/smoothScroll";
 
 /** Same-page links: "#id" or "/#id" while on that page. */
 function sameDocumentHash(anchor: HTMLAnchorElement): string | null {
@@ -21,7 +21,8 @@ function sameDocumentHash(anchor: HTMLAnchorElement): string | null {
  *   screens keep the phone's own native scrolling (Lenis is not even loaded
  *   there), and keyboard scrolling stays the browser's.
  * - Links to a section on the same page glide there, update the address and
- *   move keyboard focus to the section, as a normal link would.
+ *   move keyboard focus to the section, as a normal link would. Any other
+ *   link first stops a glide in progress, so the next page opens at its top.
  * - Off with reduced motion: the browser's own scrolling, untouched.
  *
  * GSAP's ticker drives Lenis, so it shares one frame loop with the page's
@@ -75,28 +76,24 @@ export function SmoothScroll() {
         const anchor = (event.target as Element | null)?.closest?.("a[href]");
         if (!(anchor instanceof HTMLAnchorElement)) return;
         const hash = sameDocumentHash(anchor);
-        if (!hash) return;
+        if (!hash) {
+          // Any other link, such as one to another page: end a glide still in
+          // progress first. Otherwise Lenis carries on writing its own scroll
+          // position over the one Next.js gives the new page (its top), and the
+          // reader lands halfway down it.
+          if (!anchor.target || anchor.target === "_self") lenis.reset();
+          return;
+        }
         const id = decodeURIComponent(hash.slice(1));
         const target = id === "top" ? null : document.getElementById(id);
         if (id !== "top" && !target) return;
         event.preventDefault();
 
-        lenis.scrollTo(target ?? 0, {
-          offset: target ? offsetFor(target) : 0,
-          duration: 1.4,
-          easing: (t) => 1 - Math.pow(1 - t, 4),
-        });
+        lenis.scrollTo(target ?? 0, { ...GLIDE, offset: target ? offsetFor(target) : 0 });
         if (window.location.hash !== hash) window.history.pushState(null, "", hash);
 
         // Like a normal in-page link, the next Tab starts from the section.
-        const focusTarget = target ?? document.body;
-        if (!focusTarget.hasAttribute("tabindex")) {
-          focusTarget.setAttribute("tabindex", "-1");
-          focusTarget.addEventListener("blur", () => focusTarget.removeAttribute("tabindex"), {
-            once: true,
-          });
-        }
-        focusTarget.focus({ preventScroll: true });
+        focusWithoutScroll(target ?? document.body);
       };
       document.addEventListener("click", onClick, true);
 

@@ -12,6 +12,8 @@ const ARTICLE_GO_K8S =
 
 export const profile: Profile = {
   name: "Nadeesha Medagama",
+  // Nadeesha's handle (confirmed 23 December 2026), the name in nadeesham.dev.
+  handle: "nadeesham",
   initials: "NM",
   role: "Software Engineering Undergraduate",
   university: "University of Kelaniya",

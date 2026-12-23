@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { ArrowUpRight, FileText } from "lucide-react";
 import { profile } from "@/content/profile";
 import { ExperienceToggle } from "@/components/navigation/ExperienceToggle";
 import { ScrollProgress } from "@/components/navigation/ScrollProgress";
+import { HomeLink } from "./HomeLink";
 import { Logo } from "./Logo";
 import { NavList } from "./NavList";
 import { ThemeToggle } from "./ThemeToggle";
@@ -18,11 +18,8 @@ export function Sidebar() {
     "opacity-0 transition-opacity duration-200 group-focus-within/rail:opacity-100 group-hover/rail:opacity-100";
   return (
     <header className="group/rail fixed inset-y-0 left-0 z-50 hidden w-20 flex-col overflow-hidden border-r border-rule bg-surface/85 backdrop-blur-xl transition-[width,box-shadow] duration-300 ease-out focus-within:w-64 focus-within:shadow-2xl hover:w-64 hover:shadow-2xl lg:flex">
-      <Link
-        href="/"
-        prefetch={false}
-        className="flex h-24 shrink-0 items-center gap-3.5 rounded-xl px-[18px]"
-      >
+      {/* On the home page it goes back to the top (see HomeLink). */}
+      <HomeLink className="flex h-24 shrink-0 items-center gap-3.5 rounded-xl px-[18px]">
         <Logo size={44} />
         <span className={`min-w-0 whitespace-nowrap ${reveal}`}>
           <span className="block text-[0.9375rem] leading-snug font-bold tracking-[-0.01em]">
@@ -32,7 +29,7 @@ export function Sidebar() {
             Software engineering
           </span>
         </span>
-      </Link>
+      </HomeLink>
 
       <div className="relative min-h-0 flex-1 overflow-y-auto py-2">
         <ScrollProgress

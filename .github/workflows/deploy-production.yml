@@ -37,7 +37,7 @@ jobs:
     permissions:
       contents: read
     env:
-      SITE_URL: ${{ vars.SITE_URL || 'https://nadeesha-medagama.vercel.app' }}
+      SITE_URL: ${{ vars.SITE_URL || 'https://www.nadeesham.dev' }}
     steps:
       # The deployed commit's own check script and headers, not main's.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

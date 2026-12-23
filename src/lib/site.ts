@@ -2,14 +2,17 @@
 import { profile } from "@/content/profile";
 import { homeSeo } from "@/content/seo";
 
-/** The production address on Vercel. */
-const DEFAULT_SITE_URL = "https://nadeesha-medagama.vercel.app";
+/**
+ * The production address: the custom domain on Vercel. The bare domain,
+ * nadeesham.dev, redirects here, so every canonical URL uses the www form.
+ */
+const DEFAULT_SITE_URL = "https://www.nadeesham.dev";
 
 /**
  * Public origin, without a trailing slash. Canonical URLs, the sitemap, the
  * structured data and sharing cards all use it, on every deployment, so a
- * preview never competes with production. To move to a custom domain, set
- * NEXT_PUBLIC_SITE_URL in the Vercel project and redeploy.
+ * preview never competes with production. To move to another domain, change
+ * DEFAULT_SITE_URL (or set NEXT_PUBLIC_SITE_URL in the Vercel project) and redeploy.
  */
 export const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || DEFAULT_SITE_URL).replace(/\/+$/, "");
 
