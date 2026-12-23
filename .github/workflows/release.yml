@@ -153,14 +153,29 @@ jobs:
           # The commit CI just checked. A tag made with GITHUB_TOKEN starts no
           # other workflow, so it does not start this one a second time. Safe
           # to re-run: an existing tag on the same commit is kept.
-          existing="$(gh api "repos/$REPOSITORY/git/ref/tags/$TAG" --jq .object.sha 2>/dev/null || true)"
-          if [ -z "$existing" ]; then
+          #
+          # Tags whose names start with $TAG: an empty list when there is none.
+          # (Asking for the one tag answers a missing tag with an error whose
+          # "Not Found" text could be mistaken for a commit.) Any real failure
+          # of the API stops the step.
+          refs="$(gh api --paginate "repos/$REPOSITORY/git/matching-refs/tags/$TAG" \
+            --jq '.[] | "\(.ref) \(.object.type) \(.object.sha)"')"
+          found="$(awk -v ref="refs/tags/$TAG" '$1 == ref { print $2, $3 }' <<< "$refs")"
+          if [ -z "$found" ]; then
             gh api "repos/$REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$SHA" >/dev/null
             echo "Tagged $SHA as $TAG"
-          elif [ "$existing" != "$SHA" ]; then
-            echo "::error title=Release::$TAG already points to $existing, not $SHA."
+            exit 0
+          fi
+          read -r type existing <<< "$found"
+          if [ "$type" = "tag" ]; then
+            # An annotated tag: the commit it marks.
+            existing="$(gh api "repos/$REPOSITORY/git/tags/$existing" --jq .object.sha)"
+          fi
+          if [ "$existing" != "$SHA" ]; then
+            echo "::error title=Release::$TAG already marks commit $existing, not $SHA (the commit CI checked). Release a new version."
             exit 1
           fi
+          echo "$TAG already marks $SHA: kept"
       - name: Create or update the draft
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
