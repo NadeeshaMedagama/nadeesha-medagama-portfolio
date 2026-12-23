@@ -11,7 +11,7 @@ I will reply as soon as I can.
 
 ## What is covered
 
-- The live site, <https://nadeesha-medagama.vercel.app>
+- The live site, <https://www.nadeesham.dev>
 - The latest release of the GitHub Action in `action.yml` (the `v1` tag)
 - The Docker images published from this repository
 - The workflows in `.github/workflows/`
