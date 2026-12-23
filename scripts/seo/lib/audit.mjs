@@ -742,10 +742,12 @@ export async function auditSite({
       if (strict) {
         if (!ISO_DATE.test(lastmod))
           siteReport("sitemap.lastmod", `${loc} has lastmod "${lastmod}"; use YYYY-MM-DD.`, name);
-        else if (page.updated && lastmod !== page.updated)
+        // The same day: the structured data may give a time as well (Google
+        // reads its dates as DateTime), the sitemap only the day.
+        else if (page.updated && lastmod !== String(page.updated).slice(0, 10))
           siteReport(
             "sitemap.lastmod",
-            `${loc} lastmod ${lastmod} differs from its structured data (${page.updated}).`,
+            `${loc} lastmod ${lastmod} is not the day of its structured data's date (${page.updated}).`,
             name,
           );
       } else if (lastmod) {
