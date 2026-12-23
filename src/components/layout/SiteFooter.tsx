@@ -3,6 +3,7 @@ import { ArrowUp } from "lucide-react";
 import { profile } from "@/content/profile";
 import { ExperienceToggle } from "@/components/navigation/ExperienceToggle";
 import { chapterNumber, navigation } from "@/lib/site";
+import { HomeLink } from "./HomeLink";
 import { Logo } from "./Logo";
 import { SocialLinks } from "./SocialLinks";
 
@@ -13,7 +14,7 @@ export function SiteFooter() {
     <footer className="border-t border-rule bg-surface">
       <div className="container-page grid gap-10 py-12 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <div>
-          <Link href="/" prefetch={false} className="inline-flex items-center gap-3.5 rounded-xl">
+          <HomeLink className="inline-flex items-center gap-3.5 rounded-xl">
             <Logo size={44} />
             <span>
               <span className="block font-bold tracking-[-0.01em]">{profile.name}</span>
@@ -21,7 +22,7 @@ export function SiteFooter() {
                 {profile.role}, {profile.university}
               </span>
             </span>
-          </Link>
+          </HomeLink>
           <p className="mt-5 max-w-[46ch] text-[0.9375rem] text-muted">{profile.intro}</p>
           <SocialLinks personal className="mt-5 -ml-2" />
         </div>
