@@ -133,9 +133,20 @@ jobs:
 
       - name: Break the example site
         run: |
-          cp -R tests/fixtures/seo-site "$RUNNER_TEMP/broken-site"
-          sed -i 's|^Allow: /$|Disallow: /|' "$RUNNER_TEMP/broken-site/robots.txt"
-          sed -i 's|"dateCreated": "2026-01-10"|"dateCreated": "10/01/2026"|' "$RUNNER_TEMP/broken-site/about.html"
+          site=tests/fixtures/seo-site
+          broken="$RUNNER_TEMP/broken-site"
+          cp -R "$site" "$broken"
+          # An edit that no longer matches the example site stops the job here:
+          # sed itself succeeds when it changes nothing.
+          break_file() {
+            sed "$2" "$site/$1" > "$broken/$1"
+            if cmp -s "$site/$1" "$broken/$1"; then
+              echo "::error title=Action self-test::The edit of $1 changed nothing; update it to match $site/$1."
+              exit 1
+            fi
+          }
+          break_file robots.txt 's|^Allow: /$|Disallow: /|'
+          break_file about.html 's|"dateCreated": "[^"]*"|"dateCreated": "10/01/2026"|'
 
       - name: A broken example site must fail
         id: broken
