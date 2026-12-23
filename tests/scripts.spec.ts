@@ -78,8 +78,9 @@ test.describe("scripts in the build", () => {
     expect(unexpected).toEqual([]);
   });
 
-  test("no inline event handlers, javascript: URLs, frames, objects, forms or <base>", () => {
+  test("no inline event handlers, javascript: URLs, frames, objects, other forms or <base>", () => {
     const found: string[] = [];
+    let contactForms = 0;
     for (const { file, html } of pages) {
       const markup = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, "");
       for (const [tag] of markup.matchAll(/<[a-z][^>]*>/gi)) {
@@ -87,18 +88,34 @@ test.describe("scripts in the build", () => {
         if (/\b(href|src|action|formaction)\s*=\s*"\s*javascript:/i.test(tag))
           found.push(`${file}: ${tag.slice(0, 80)}`);
       }
-      const embeds = markup.match(/<(iframe|object|embed|base|form)\b/gi);
+      const embeds = markup.match(/<(iframe|object|embed|base)\b/gi);
       if (embeds) found.push(`${file}: ${embeds.join(", ")}`);
+      // The one form is the contact form. It sends with fetch to /api/contact,
+      // so it has no action or method that could post anywhere by itself.
+      for (const [form] of markup.matchAll(/<form\b[^>]*>/gi)) {
+        const contact = /aria-labelledby="contact-form-heading"/.test(form);
+        if (contact) contactForms += 1;
+        if (!contact || /\s(action|method|target)\s*=/i.test(form)) {
+          found.push(`${file}: ${form.slice(0, 120)}`);
+        }
+      }
     }
     expect(found).toEqual([]);
+    expect(contactForms).toBe(1);
   });
 
-  test("the Content-Security-Policy names no other sites", () => {
-    const sources = CONTENT_SECURITY_POLICY.split(";").flatMap((directive) =>
-      directive.trim().split(/\s+/).slice(1),
+  test("the Content-Security-Policy names no other sites but Turnstile's, for script and frame only", () => {
+    const directives = CONTENT_SECURITY_POLICY.split(";").map((directive) =>
+      directive.trim().split(/\s+/),
     );
     const allowed = ["'self'", "'none'", "'unsafe-inline'", "data:"];
-    expect(sources.filter((source) => !allowed.includes(source))).toEqual([]);
+    // Cloudflare Turnstile, the contact form's spam check, needs its script and
+    // its challenge frame from this one origin (Cloudflare's documented policy).
+    const TURNSTILE = "https://challenges.cloudflare.com";
+    const others = directives.flatMap(([name, ...sources]) =>
+      sources.filter((source) => !allowed.includes(source)).map((source) => `${name} ${source}`),
+    );
+    expect(others.sort()).toEqual([`frame-src ${TURNSTILE}`, `script-src ${TURNSTILE}`]);
     expect(CONTENT_SECURITY_POLICY).toContain("object-src 'none'");
     expect(CONTENT_SECURITY_POLICY).toContain("base-uri 'self'");
     expect(CONTENT_SECURITY_POLICY).toContain("frame-ancestors 'none'");
