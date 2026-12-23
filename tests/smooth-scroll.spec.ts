@@ -1,0 +1,179 @@
+import { expect, test, type Page } from "@playwright/test";
+
+/**
+ * Smooth scrolling (Lenis): mouse wheels glide, links to a chapter glide there
+ * and still behave like links (address, focus, history), touch keeps native
+ * scrolling, and reduced motion turns it all off.
+ */
+
+const scrollY = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
+
+async function waitForSmoothScroll(page: Page) {
+  await expect(page.locator("html")).toHaveClass(/\blenis\b/, { timeout: 10_000 });
+}
+
+test.describe("smooth scrolling", () => {
+  test.skip(({ isMobile }) => isMobile, "Wheel and rail are desktop features.");
+
+  test("a wheel notch glides instead of jumping", async ({ page }) => {
+    await page.goto("/");
+    await waitForSmoothScroll(page);
+    await page.mouse.move(700, 400);
+    await page.mouse.wheel(0, 400);
+    // Sampled frame by frame: it keeps moving for a while, a little less each time.
+    const samples = await page.evaluate(
+      () =>
+        new Promise<number[]>((done) => {
+          const out: number[] = [];
+          const step = () => {
+            out.push(window.scrollY);
+            if (out.length < 30) requestAnimationFrame(step);
+            else done(out);
+          };
+          requestAnimationFrame(step);
+        }),
+    );
+    const distinct = new Set(samples.map(Math.round));
+    expect(distinct.size).toBeGreaterThan(8);
+    expect(samples.at(-1)!).toBeGreaterThan(samples[0]!);
+    await expect.poll(() => scrollY(page)).toBeGreaterThan(300);
+  });
+
+  test("the 3D camera flies on evenly while the page glides, with no judder", async ({ page }) => {
+    await page.goto("/");
+    await waitForSmoothScroll(page);
+    await expect(page.locator(".world[data-ready]")).toHaveCount(1, { timeout: 20_000 });
+    await page.mouse.move(900, 400);
+    await page.waitForTimeout(1000);
+
+    // Each frame, once it is complete: the browser's frame time and the story
+    // position the camera follows.
+    const recording = page.evaluate(
+      () =>
+        new Promise<[number, number][]>((done) => {
+          const story = (window as unknown as { __immersive: { story: () => number } }).__immersive
+            .story;
+          const out: [number, number][] = [];
+          const channel = new MessageChannel();
+          let time = 0;
+          channel.port1.onmessage = () => {
+            out.push([time, story()]);
+            if (out.length < 150) requestAnimationFrame(frame);
+            else done(out);
+          };
+          const frame = (now: number) => {
+            time = now;
+            channel.port2.postMessage(0);
+          };
+          requestAnimationFrame(frame);
+        }),
+    );
+    // A steady stream of small steps, like a trackpad.
+    for (let i = 0; i < 60; i++) {
+      await page.mouse.wheel(0, 14);
+      await page.waitForTimeout(16);
+    }
+    const frames = await recording;
+
+    // Speed per millisecond of frame time, and how much it changes from one
+    // frame to the next. Stepped by an uneven clock, or by the whole-pixel
+    // scroll position, it changes by 6 to 7% a frame, which reads as judder;
+    // stepped by the screen's frame times it changes by under 2%.
+    const speed = frames
+      .slice(1)
+      .map(([t, s], i) => (s - frames[i]![1]) / Math.max(1, t - frames[i]![0]));
+    let change = 0;
+    let total = 0;
+    let moving = 0;
+    for (let i = 1; i < speed.length; i++) {
+      if (Math.abs(speed[i]!) < 2e-5) continue;
+      change += Math.abs(speed[i]! - speed[i - 1]!);
+      total += Math.abs(speed[i]!);
+      moving += 1;
+    }
+    expect(moving).toBeGreaterThan(60);
+    expect(change / total, "frame-to-frame change in camera speed").toBeLessThan(0.04);
+  });
+
+  test("the chapter rail glides to a chapter, updates the address and moves focus", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await waitForSmoothScroll(page);
+    await page.locator('header nav a[href$="#projects"]').first().click();
+    // Partway there a moment later: a glide, not a jump.
+    await page.waitForTimeout(150);
+    const partway = await scrollY(page);
+    const destination = await page.evaluate(
+      () => document.getElementById("projects")!.getBoundingClientRect().top + window.scrollY,
+    );
+    expect(partway).toBeGreaterThan(0);
+    expect(partway).toBeLessThan(destination - 50);
+
+    await expect(page.locator("#projects-heading")).toBeInViewport();
+    await expect
+      .poll(() =>
+        page.evaluate(() => document.getElementById("projects")!.getBoundingClientRect().top),
+      )
+      .toBeLessThan(2);
+    expect(new URL(page.url()).hash).toBe("#projects");
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe("projects");
+    await expect(
+      page
+        .locator('header nav a[aria-current="true"], header nav a[aria-current="location"]')
+        .first(),
+    ).toHaveAttribute("href", /#projects$/);
+  });
+
+  test("a second click during a glide goes to the new chapter", async ({ page }) => {
+    await page.goto("/");
+    await waitForSmoothScroll(page);
+    await page.locator('header nav a[href$="#contact"]').first().click();
+    await page.waitForTimeout(200);
+    await page.locator('header nav a[href$="#research"]').first().click();
+    // From above or below (the first glide may already have passed it), it settles on Research.
+    const offset = () =>
+      page.evaluate(() =>
+        Math.abs(document.getElementById("research")!.getBoundingClientRect().top),
+      );
+    await expect.poll(offset).toBeLessThan(2);
+    await page.waitForTimeout(400);
+    expect(await offset()).toBeLessThan(2);
+    expect(new URL(page.url()).hash).toBe("#research");
+  });
+
+  test("back to top glides home", async ({ page }) => {
+    await page.goto("/#contact");
+    await waitForSmoothScroll(page);
+    await page.locator('footer a[href="#top"]').click();
+    await expect.poll(() => scrollY(page), { timeout: 5_000 }).toBe(0);
+  });
+
+  test("is off with reduced motion", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    await page.waitForTimeout(1200);
+    await expect(page.locator("html")).not.toHaveClass(/\blenis\b/);
+    await page.locator('header nav a[href$="#skills"]').first().click();
+    await expect(page.locator("#skills-heading")).toBeInViewport();
+    expect(new URL(page.url()).hash).toBe("#skills");
+  });
+});
+
+test.describe("smooth scrolling on a phone", () => {
+  test.skip(({ isMobile }) => !isMobile, "Touch only.");
+
+  test("menu links still close the menu and reach the chapter", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: /menu/i }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await dialog
+      .getByRole("link", { name: /skills/i })
+      .first()
+      .click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator("#skills-heading")).toBeInViewport({ timeout: 5_000 });
+    expect(new URL(page.url()).hash).toBe("#skills");
+  });
+});
