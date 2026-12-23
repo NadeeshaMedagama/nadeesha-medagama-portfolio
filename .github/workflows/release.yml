@@ -1,17 +1,20 @@
 name: Release
 
-# Start a release in either of two ways. First set the version on main:
-#
-#   npm version 1.2.0 --no-git-tag-version   (then commit package.json and package-lock.json on main)
+# Releases any version newer than the latest release. The tag is the version:
+# package.json's version is not checked or changed. Start it in either of two
+# ways:
 #
 # 1. By hand: Actions > Release > Run workflow, with "Use workflow from" on main.
-#    Type the version (1.2.0) or leave it empty to release package.json's. The
-#    tag v1.2.0 is created on the commit that was checked, once every check passes.
-# 2. With a tag: git tag v1.2.0 && git push origin v1.2.0
+#    Type any version (1.2.0, v2.0.0, 1.3.0-beta.1), or leave it empty and pick
+#    patch, minor or major to bump the latest release (v1.0.0 to v1.0.1, v1.1.0
+#    or v2.0.0). The tag is created on the commit that was checked, once every
+#    check passes.
+# 2. With a tag on a commit on main: git tag v1.2.0 && git push origin v1.2.0
 #
-# Either way this checks the version matches package.json and is on main, runs
-# the whole CI/CD pipeline, packages the built site with checksums (and a
+# Either way this works out and checks the version (scripts/release), runs the
+# whole CI/CD pipeline, packages the built site with checksums (and a
 # provenance attestation on a public repository), and creates a DRAFT release.
+# To retry a failed run, use "Re-run failed jobs": it keeps the same version.
 #
 # The website itself is deployed by Vercel on each merge to main. A release
 # versions it and publishes the rest: nothing is published until you publish
@@ -27,15 +30,23 @@ on:
     inputs:
       version:
         description: >-
-          Version to release, such as 1.2.0 (it must match package.json on main).
-          Leave empty to release package.json's version. The tag is created once
-          every check passes.
+          Version to release, such as 1.2.0, v2.0.0 or 1.3.0-beta.1. It must be
+          newer than the latest release. Leave empty to use the bump below.
         required: false
         type: string
+      bump:
+        description: >-
+          With no version typed: the next patch, minor or major version after
+          the latest release (the first release is package.json's version).
+        required: true
+        type: choice
+        options: [patch, minor, major]
+        default: patch
 
 run-name: >-
   ${{ github.event_name == 'workflow_dispatch'
-  && format('Release {0} (run by hand)', inputs.version || 'of package.json''s version')
+  && (inputs.version && format('Release {0} (run by hand)', inputs.version)
+  || format('Release the next {0} version (run by hand)', inputs.bump))
   || format('Release {0}', github.ref_name) }}
 
 permissions: {}
@@ -55,58 +66,28 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       prerelease: ${{ steps.version.outputs.prerelease }}
       tag: ${{ steps.version.outputs.tag }}
+      previous: ${{ steps.version.outputs.previous }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Version matches package.json and is on main
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      # Any newer version, typed or bumped, from main (scripts/release/version.mjs).
+      # A tag pushed on a commit on main must be a newer version too.
+      - name: Work out and check the version
         id: version
         env:
           EVENT: ${{ github.event_name }}
           # Typed by hand on a manual run: read from the environment, never
           # pasted into the script.
           WANTED: ${{ inputs.version }}
+          BUMP: ${{ inputs.bump }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          REPOSITORY: ${{ github.repository }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          version="$(node -p 'require("./package.json").version')"
-          if [ "$EVENT" = "workflow_dispatch" ]; then
-            if [ "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]; then
-              echo "::error title=Release::Run Release from $DEFAULT_BRANCH (Use workflow from: $DEFAULT_BRANCH), not $GITHUB_REF_NAME."
-              exit 1
-            fi
-            wanted="${WANTED#v}"
-            if [ -n "$wanted" ] && ! [[ "$wanted" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-              echo "::error title=Release::The version must look like 1.2.0 or 1.2.0-beta.1."
-              exit 1
-            fi
-            if [ -n "$wanted" ] && [ "$wanted" != "$version" ]; then
-              echo "::error title=Release::package.json on $DEFAULT_BRANCH says $version, not $wanted. Run npm version $wanted --no-git-tag-version, commit and push to $DEFAULT_BRANCH first."
-              exit 1
-            fi
-            tag="v$version"
-            if gh api "repos/$REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
-              echo "::error title=Release::$tag already exists. Re-run its Release run, or set a new version in package.json."
-              exit 1
-            fi
-          else
-            tag="$GITHUB_REF_NAME"
-            if [ "$tag" != "v$version" ]; then
-              echo "::error title=Release::Tag $tag does not match package.json version $version. Tag v$version instead."
-              exit 1
-            fi
-            if ! git merge-base --is-ancestor "$GITHUB_SHA" "origin/$DEFAULT_BRANCH"; then
-              echo "::error title=Release::$tag is not on $DEFAULT_BRANCH. Release only from $DEFAULT_BRANCH."
-              exit 1
-            fi
-          fi
-          {
-            echo "version=$version"
-            echo "tag=$tag"
-            if [[ "$version" == *-* ]]; then echo "prerelease=true"; else echo "prerelease=false"; fi
-          } >> "$GITHUB_OUTPUT"
+        run: node scripts/release/plan-release.mjs
 
   ci:
     name: CI/CD pipeline
