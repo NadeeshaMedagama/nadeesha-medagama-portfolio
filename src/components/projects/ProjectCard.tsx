@@ -9,7 +9,7 @@ export function ProjectCard({ project }: { project: Project }) {
   return (
     <article
       aria-labelledby={`project-${project.slug}`}
-      className="flex flex-col overflow-hidden card"
+      className="panel flex flex-col overflow-hidden"
     >
       {project.visual && (
         <div className="border-b border-rule bg-sunken p-4 sm:p-5">
