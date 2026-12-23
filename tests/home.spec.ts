@@ -1,0 +1,144 @@
+import { expect, test } from "@playwright/test";
+import { HOME_SECTIONS, trackErrors } from "./helpers";
+
+test.describe("home page", () => {
+  test("renders the header, one h1 and every section", async ({ page }) => {
+    const errors = trackErrors(page);
+    await page.goto("/");
+
+    await expect(page).toHaveTitle("Nadeesha Medagama | Software Engineering Portfolio");
+    await expect(page.locator("h1")).toHaveCount(1);
+    await expect(page.locator("h1")).toContainText("Nadeesha");
+    await expect(page.locator("h1")).toContainText("Medagama");
+
+    for (const id of HOME_SECTIONS) {
+      await expect(page.locator(`section#${id}`), `section #${id}`).toHaveCount(1);
+    }
+    await expect(page.locator("main#main")).toBeVisible();
+    await expect(page.locator("footer")).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test("has complete search and sharing metadata", async ({ page, request }) => {
+    await page.goto("/");
+
+    const description = await page.locator('meta[name="description"]').getAttribute("content");
+    expect(description?.length).toBeGreaterThan(70);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/$/);
+    await expect(page.locator('meta[property="og:title"]')).toHaveCount(1);
+    await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
+      "content",
+      "summary_large_image",
+    );
+
+    // The sharing image exists, is a PNG, and is served with an image content type.
+    const ogImage = await page.locator('meta[property="og:image"]').getAttribute("content");
+    expect(ogImage).toMatch(/\/og\/home\.png$/);
+    const image = await request.get(new URL(ogImage!).pathname);
+    expect(image.status()).toBe(200);
+    expect(image.headers()["content-type"]).toBe("image/png");
+  });
+
+  test("prints valid JSON-LD describing the person", async ({ page }) => {
+    await page.goto("/");
+    const raw = await page.locator('script[type="application/ld+json"]').first().textContent();
+    const data = JSON.parse(raw ?? "{}");
+    const types = (data["@graph"] as { "@type": string }[]).map((node) => node["@type"]);
+    expect(types).toEqual(expect.arrayContaining(["WebSite", "ProfilePage", "Person"]));
+
+    const person = data["@graph"].find((node: { "@type": string }) => node["@type"] === "Person");
+    expect(person.name).toBe("Nadeesha Medagama");
+    expect(person.sameAs).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("github.com"),
+        expect.stringContaining("linkedin.com"),
+      ]),
+    );
+  });
+
+  test("serves robots.txt, sitemap.xml and the web manifest", async ({ request }) => {
+    const robots = await request.get("/robots.txt");
+    expect(robots.status()).toBe(200);
+    expect(await robots.text()).toContain("Sitemap:");
+
+    const sitemap = await request.get("/sitemap.xml");
+    expect(sitemap.status()).toBe(200);
+    const xml = await sitemap.text();
+    expect(xml).toContain("/projects/devchoreo/");
+    expect((xml.match(/<loc>/g) ?? []).length).toBeGreaterThanOrEqual(8);
+
+    const manifest = await request.get("/manifest.webmanifest");
+    expect(manifest.status()).toBe(200);
+  });
+
+  test("the CV link opens the CV on Google Drive in a new tab", async ({ page }) => {
+    await page.goto("/");
+    const cv = page.getByRole("link", { name: /^View CV/ }).first();
+    await expect(cv).toHaveAttribute(
+      "href",
+      /^https:\/\/drive\.google\.com\/file\/d\/1VclOgGRohuJR4yGfcRzMbSEnOadTfd4B\//,
+    );
+    await expect(cv).toHaveAttribute("target", "_blank");
+  });
+
+  test("Ranga Technologies is mentioned only in the Experience section", async ({ page }) => {
+    await page.goto("/");
+    const mentionedElsewhere = await page.evaluate(() => {
+      const copy = document.body.cloneNode(true) as HTMLElement;
+      copy.querySelector("#experience")?.remove();
+      copy.querySelectorAll("script").forEach((script) => script.remove());
+      return /Ranga Technologies|PineGen/.test(copy.textContent ?? "");
+    });
+    expect(mentionedElsewhere).toBe(false);
+    await expect(page.locator("#experience")).toContainText("Ranga Technologies");
+    await expect(page.locator("#experience")).toContainText("Nov – Dec 2026");
+  });
+
+  // Every panel on the page takes its colour from the theme: nothing stays dark
+  // in the light theme, or light in the dark theme.
+  for (const theme of ["light", "dark"] as const) {
+    test(`every part of the page follows the ${theme} theme`, async ({ page }) => {
+      await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
+      for (const path of ["/", "/projects/devchoreo/", "/404/"]) {
+        await page.goto(path);
+        const offenders = await page.evaluate((mode) => {
+          // The browser reads any colour syntax (rgb, oklab, color(srgb …)) onto a canvas pixel.
+          const context = document
+            .createElement("canvas")
+            .getContext("2d", { willReadFrequently: true })!;
+          const pixel = (colour: string) => {
+            context.clearRect(0, 0, 1, 1);
+            context.fillStyle = colour;
+            context.fillRect(0, 0, 1, 1);
+            return [...context.getImageData(0, 0, 1, 1).data];
+          };
+          const luminance = ([r = 0, g = 0, b = 0]: number[]) => {
+            const [lr, lg, lb] = [r, g, b].map((value) => {
+              const channel = value / 255;
+              return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+            });
+            return 0.2126 * lr! + 0.7152 * lg! + 0.0722 * lb!;
+          };
+          const panels = document.querySelectorAll(
+            "body, header, main, section, article, aside, footer, nav, figure, dl, ol, ul, li, div",
+          );
+          const wrong: string[] = [];
+          for (const element of panels) {
+            const background = getComputedStyle(element).backgroundColor;
+            const rgba = pixel(background);
+            if ((rgba[3] ?? 0) < 128) continue; // transparent
+            // Thin accents (rules, progress bars) are not surfaces text sits on.
+            const box = element.getBoundingClientRect();
+            if (box.width < 12 || box.height < 12) continue;
+            const light = luminance(rgba) > 0.5;
+            if (light !== (mode === "light")) {
+              wrong.push(`${element.tagName.toLowerCase()}.${element.className} ${background}`);
+            }
+          }
+          return wrong;
+        }, theme);
+        expect(offenders, path).toEqual([]);
+      }
+    });
+  }
+});
