@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { HOME_SECTIONS, trackErrors } from "./helpers";
+import { SOFTWARE_RENDERER } from "../src/lib/immersive/webgl";
+import { HOME_SECTIONS, needsGpu, trackErrors } from "./helpers";
 
 /**
  * The immersive view: the 3D world behind the home page, driven by scroll.
@@ -77,6 +78,7 @@ test.describe("immersive view", () => {
   test("is the default with motion allowed, and renders the 3D world without errors", async ({
     page,
   }) => {
+    await needsGpu(page);
     const errors = trackErrors(page);
     await page.goto("/");
     await expect(page.locator("html")).toHaveAttribute("data-experience", "immersive");
@@ -92,6 +94,7 @@ test.describe("immersive view", () => {
   });
 
   test("every chapter is a stop on the camera's path, in page order", async ({ page }) => {
+    await needsGpu(page);
     await page.goto("/");
     await waitForWorld(page);
     const { beats } = (await debug(page))!;
@@ -107,6 +110,7 @@ test.describe("immersive view", () => {
   test("the camera follows the scroll forwards and back, and lands in the same place", async ({
     page,
   }) => {
+    await needsGpu(page);
     await page.goto("/");
     await waitForWorld(page);
     const start = await settledStory(page);
@@ -131,6 +135,7 @@ test.describe("immersive view", () => {
   });
 
   test("the scene holds steady while the page is still, with no shaking", async ({ page }) => {
+    await needsGpu(page);
     await page.goto("/");
     await waitForWorld(page);
 
@@ -180,6 +185,7 @@ test.describe("immersive view", () => {
     page,
     isMobile,
   }) => {
+    await needsGpu(page);
     await page.goto("/");
     await waitForWorld(page);
     if (isMobile) {
@@ -245,8 +251,78 @@ test.describe("immersive view", () => {
     expect(errors).toEqual([]);
   });
 
+  test("a browser drawing without a GPU gets the standard view, and can still choose 3D", async ({
+    page,
+  }) => {
+    test.skip(
+      !(await page.evaluate(() => !!document.createElement("canvas").getContext("webgl2"))),
+      "This browser cannot create WebGL at all (covered by the test without WebGL)",
+    );
+    const errors = trackErrors(page);
+    // What Chrome reports with no GPU (GitHub's runners); real there, stood in for elsewhere.
+    await page.addInitScript(() => {
+      const software =
+        "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)";
+      for (const Context of [WebGLRenderingContext, WebGL2RenderingContext]) {
+        const original = Context.prototype.getParameter;
+        Context.prototype.getParameter = function (this: WebGLRenderingContext, name: number) {
+          // RENDERER, and UNMASKED_RENDERER_WEBGL from WEBGL_debug_renderer_info.
+          if (name === this.RENDERER || name === 0x9246) return software;
+          return original.call(this, name);
+        } as typeof original;
+      }
+    });
+    // A link to a chapter still lands on it when the page switches view.
+    await page.goto("/#research");
+    await expect(page.locator("html")).toHaveAttribute("data-experience", "standard");
+    await page.waitForTimeout(1500);
+    await expect(page.locator(".world canvas")).toHaveCount(0);
+    await expect(page.locator("#research-heading")).toBeInViewport();
+    // Remembered for the visit, so later pages pick the standard view before first paint.
+    expect(await page.evaluate(() => sessionStorage.getItem("webgl"))).toBe("software");
+
+    // The visitor's own choice wins: the lightest scene, at a pixel ratio of 1.
+    await page
+      .locator("footer")
+      .getByRole("button", { name: "Switch to immersive 3D view" })
+      .click();
+    await expect(page.locator("html")).toHaveAttribute("data-experience", "immersive");
+    await waitForWorld(page);
+    expect(
+      await page.evaluate(() =>
+        (window as unknown as { __immersive: { dpr: () => number } }).__immersive.dpr(),
+      ),
+    ).toBe(1);
+    expect(errors).toEqual([]);
+  });
+
+  test("knows a GPU from WebGL drawn in software", ({ isMobile }) => {
+    test.skip(isMobile, "No page involved: run once");
+    const software = [
+      "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+      "llvmpipe (LLVM 15.0.7, 256 bits)",
+      "softpipe",
+      "ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "Apple Software Renderer",
+    ];
+    const gpus = [
+      "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+      "Apple GPU",
+      "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "Mesa Intel(R) Xe Graphics (TGL GT2)",
+      "AMD Radeon Pro 5500M OpenGL Engine",
+      "Adreno (TM) 740",
+      "Mali-G78 MP20",
+    ];
+    for (const name of software) expect(SOFTWARE_RENDERER.test(name), name).toBe(true);
+    for (const name of gpus) expect(SOFTWARE_RENDERER.test(name), name).toBe(false);
+  });
+
   test("content reached with the keyboard is never left invisible", async ({ page, isMobile }) => {
     test.skip(isMobile, "Keyboard travel is checked on the desktop layout");
+    await needsGpu(page);
     await page.goto("/");
     await waitForWorld(page);
     // A link far down the page, not yet revealed by scrolling.
@@ -269,6 +345,7 @@ test.describe("immersive view", () => {
 
   for (const theme of ["light", "dark"] as const) {
     test(`passes axe (WCAG 2.2 AA) in the ${theme} theme`, async ({ page }) => {
+      await needsGpu(page);
       await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
       await page.goto("/");
       await waitForWorld(page);

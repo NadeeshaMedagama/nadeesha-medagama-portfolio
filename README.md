@@ -192,8 +192,9 @@ text.
 - **Two views of the home page, same content.** The immersive view (the 3D world) is
   the default. The standard view is the same page without the world: chapters in plain
   panels, a still of the 3D logo in the hero. Visitors who ask for reduced motion or
-  reduced data, and browsers without working WebGL, get the standard view; anyone can
-  switch from the rail, the menu or the footer, and the choice is remembered. Case
+  reduced data, browsers without working WebGL, and browsers that draw WebGL without
+  a GPU (where the scene would crawl) get the standard view; anyone can switch from
+  the rail, the menu or the footer, and the choice is remembered. Case
   studies and the 404 page have one view.
 
 ## The immersive view
@@ -274,6 +275,14 @@ no downloaded models, environment maps or third-party images.
   frames are slow. Project screenshots load only when the camera comes near.
 - If WebGL cannot start, or the context is lost, the page switches to the standard
   view without an error.
+- So it does when the browser draws WebGL without a GPU, in software: Chrome's
+  SwiftShader (a GPU turned off or blocked, many virtual machines and remote desktops,
+  servers), Mesa's llvmpipe, Windows' Basic Render Driver. There the scene runs at a
+  few frames a second and slows the whole page. `src/lib/immersive/webgl.ts` tells by
+  the renderer's name, which never leaves the browser (Chrome still creates a context
+  with `failIfMajorPerformanceCaveat` in that case, so that flag cannot tell). A
+  visitor who picks the 3D view with the view switch still gets it, with the lightest
+  scene at a pixel ratio of 1.
 
 **Why not Drei.** Drei's text and environment helpers use web workers from `blob:`
 URLs and a CDN, which the Content-Security-Policy (`'self'` only) blocks, and the few
@@ -342,8 +351,15 @@ build.
   forwards and back and lands in the same place; the scene holds steady while the page
   is still (no shaking between frames); links to a chapter land on it; the
   standard view can be chosen and is remembered; reduced motion and a browser without
-  WebGL get the standard view; keyboard focus never lands on hidden content; axe WCAG
-  2.2 AA in both themes with the world running.
+  WebGL get the standard view; a browser drawing WebGL without a GPU gets the standard
+  view and can still choose 3D; real renderer names are told apart correctly; keyboard
+  focus never lands on hidden content; axe WCAG 2.2 AA in both themes with the world
+  running.
+- **Tests of the 3D world need a GPU.** GitHub's runners have none: Chromium draws
+  WebGL in software there, so the site shows the standard view, as it would for a
+  visitor, and those tests are skipped with the reason in the report (the renderer's
+  name is noted on each). Everything else runs. They run on any machine with a GPU;
+  `PW_NO_GPU=1 npm test` runs the suite the way GitHub does.
 - **Pointer tests** (`tests/pointer.spec.ts`): the custom cursor appears with a mouse
   and sits exactly on the pointer; it reads links, links that leave the site and case
   studies; buttons lean at most 6 px and settle back; cards catch the light; with

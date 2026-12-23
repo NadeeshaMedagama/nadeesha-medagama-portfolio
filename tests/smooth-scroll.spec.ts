@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { needsGpu } from "./helpers";
 
 /**
  * Smooth scrolling (Lenis): mouse wheels glide, links to a chapter glide there
@@ -10,6 +11,15 @@ const scrollY = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
 
 async function waitForSmoothScroll(page: Page) {
   await expect(page.locator("html")).toHaveClass(/\blenis\b/, { timeout: 10_000 });
+  // And for the page to settle: the 3D scene started (its start-up is heavy
+  // work that can stall a glide on a busy machine), or the standard view chosen.
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".world[data-ready]") !== null ||
+      document.documentElement.dataset.experience === "standard",
+    null,
+    { timeout: 20_000 },
+  );
 }
 
 test.describe("smooth scrolling", () => {
@@ -40,6 +50,7 @@ test.describe("smooth scrolling", () => {
   });
 
   test("the 3D camera flies on evenly while the page glides, with no judder", async ({ page }) => {
+    await needsGpu(page);
     await page.goto("/");
     await waitForSmoothScroll(page);
     await expect(page.locator(".world[data-ready]")).toHaveCount(1, { timeout: 20_000 });
@@ -100,15 +111,18 @@ test.describe("smooth scrolling", () => {
   }) => {
     await page.goto("/");
     await waitForSmoothScroll(page);
+    // The scroll position at every frame from here on (frames, not a timer, so
+    // a busy machine cannot make a glide look like a jump or the reverse).
+    await page.evaluate(() => {
+      const positions: number[] = [];
+      (window as unknown as { __positions: number[] }).__positions = positions;
+      const record = () => {
+        positions.push(window.scrollY);
+        if (positions.length < 900) requestAnimationFrame(record);
+      };
+      requestAnimationFrame(record);
+    });
     await page.locator('header nav a[href$="#projects"]').first().click();
-    // Partway there a moment later: a glide, not a jump.
-    await page.waitForTimeout(150);
-    const partway = await scrollY(page);
-    const destination = await page.evaluate(
-      () => document.getElementById("projects")!.getBoundingClientRect().top + window.scrollY,
-    );
-    expect(partway).toBeGreaterThan(0);
-    expect(partway).toBeLessThan(destination - 50);
 
     await expect(page.locator("#projects-heading")).toBeInViewport();
     await expect
@@ -116,6 +130,15 @@ test.describe("smooth scrolling", () => {
         page.evaluate(() => document.getElementById("projects")!.getBoundingClientRect().top),
       )
       .toBeLessThan(2);
+    // A glide, not a jump: it passed through several places on the way.
+    const destination = await scrollY(page);
+    const positions = await page.evaluate(
+      () => (window as unknown as { __positions: number[] }).__positions,
+    );
+    const onTheWay = new Set(
+      positions.filter((y) => y > 1 && y < destination - 50).map((y) => Math.round(y)),
+    );
+    expect(onTheWay.size, "positions between the start and the chapter").toBeGreaterThan(1);
     expect(new URL(page.url()).hash).toBe("#projects");
     expect(await page.evaluate(() => document.activeElement?.id)).toBe("projects");
     await expect(
