@@ -1,8 +1,10 @@
 /**
  * How much 3D a device gets. Phones get a lighter scene (fewer particles and
  * shards, a lower pixel ratio, fewer small details), not a scaled-down copy of
- * the desktop one. The scene also lowers its pixel ratio at run time if frames
- * take too long (see components/immersive/Stage.tsx).
+ * the desktop one. A browser drawing WebGL without a GPU (lib/immersive/webgl.ts)
+ * only shows the 3D world if the visitor chose it, and then gets the lightest
+ * scene at a pixel ratio of 1. The scene also lowers its pixel ratio at run
+ * time if frames take too long (see components/immersive/Stage.tsx).
  */
 
 export type QualityTier = "high" | "medium" | "low";
@@ -18,7 +20,10 @@ export interface Quality {
   details: boolean;
 }
 
-export function detectQuality(): Quality {
+export function detectQuality(software = false): Quality {
+  if (software) {
+    return { tier: "low", maxDpr: 1, antialias: false, dust: 420, shards: 36, details: false };
+  }
   const coarse = window.matchMedia("(pointer: coarse)").matches;
   const small = Math.min(window.innerWidth, window.innerHeight) < 600;
   const cores = navigator.hardwareConcurrency ?? 4;
