@@ -3,8 +3,9 @@ import { needsGpu } from "./helpers";
 
 /**
  * Smooth scrolling (Lenis): mouse wheels glide, links to a chapter glide there
- * and still behave like links (address, focus, history), touch keeps native
- * scrolling, and reduced motion turns it all off.
+ * and still behave like links (address, focus, history), the logo goes back to
+ * the top of the home page, touch keeps native scrolling, and reduced motion
+ * turns it all off.
  */
 
 const scrollY = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
@@ -20,6 +21,17 @@ async function waitForSmoothScroll(page: Page) {
     null,
     { timeout: 20_000 },
   );
+}
+
+/** The visible link to the home page inside `scope` (the rail, the phone header or the footer). */
+const homeLink = (page: Page, scope: "header" | "footer") =>
+  page.locator(`${scope} a[href="/"]`).filter({ visible: true }).first();
+
+/** Scrolls well down the home page with the wheel, as a reader would, so Lenis is involved. */
+async function wheelDown(page: Page) {
+  await page.mouse.move(700, 400);
+  for (let i = 0; i < 12; i++) await page.mouse.wheel(0, 500);
+  await expect.poll(() => scrollY(page), { timeout: 8_000 }).toBeGreaterThan(2000);
 }
 
 test.describe("smooth scrolling", () => {
@@ -172,6 +184,59 @@ test.describe("smooth scrolling", () => {
     await expect.poll(() => scrollY(page), { timeout: 5_000 }).toBe(0);
   });
 
+  test("the rail's logo glides back to the top of the home page", async ({ page }) => {
+    await page.goto("/");
+    await waitForSmoothScroll(page);
+    await wheelDown(page);
+    await homeLink(page, "header").click();
+    await expect.poll(() => scrollY(page), { timeout: 5_000 }).toBe(0);
+    expect(new URL(page.url()).pathname).toBe("/");
+    expect(new URL(page.url()).hash).toBe("");
+    // Focus leaves the rail (so it folds away) for the top of the page.
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  });
+
+  test("the rail's logo also clears a #chapter from the address", async ({ page }) => {
+    await page.goto("/#contact");
+    await waitForSmoothScroll(page);
+    await expect.poll(() => scrollY(page)).toBeGreaterThan(2000);
+    await homeLink(page, "header").click();
+    await expect.poll(() => scrollY(page), { timeout: 5_000 }).toBe(0);
+    expect(new URL(page.url()).hash).toBe("");
+    await page.goBack();
+    expect(new URL(page.url()).hash).toBe("#contact");
+  });
+
+  test("the footer's logo goes back to the top too", async ({ page }) => {
+    await page.goto("/");
+    await waitForSmoothScroll(page);
+    await homeLink(page, "footer").scrollIntoViewIfNeeded();
+    await expect.poll(() => scrollY(page)).toBeGreaterThan(2000);
+    await homeLink(page, "footer").click();
+    await expect.poll(() => scrollY(page), { timeout: 5_000 }).toBe(0);
+  });
+
+  test("from a case study the logo opens the home page at the top", async ({ page }) => {
+    await page.goto("/projects/devchoreo/");
+    // A case study has no 3D scene to wait for: only the smooth scrolling.
+    await expect(page.locator("html")).toHaveClass(/\blenis\b/, { timeout: 10_000 });
+    await wheelDown(page);
+    await homeLink(page, "header").click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.locator("#home")).toBeVisible();
+    await expect.poll(() => scrollY(page), { timeout: 5_000 }).toBe(0);
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  });
+
+  test("with reduced motion the logo jumps to the top", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    await page.evaluate(() => window.scrollTo(0, 4000));
+    await expect.poll(() => scrollY(page)).toBeGreaterThan(2000);
+    await homeLink(page, "header").click();
+    await expect.poll(() => scrollY(page), { timeout: 2_000 }).toBe(0);
+  });
+
   test("is off with reduced motion", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
@@ -185,6 +250,15 @@ test.describe("smooth scrolling", () => {
 
 test.describe("smooth scrolling on a phone", () => {
   test.skip(({ isMobile }) => !isMobile, "Touch only.");
+
+  test("the header's logo goes back to the top of the home page", async ({ page }) => {
+    await page.goto("/");
+    await page.evaluate(() => window.scrollTo(0, 4000));
+    await expect.poll(() => scrollY(page)).toBeGreaterThan(2000);
+    await homeLink(page, "header").click();
+    await expect.poll(() => scrollY(page), { timeout: 5_000 }).toBe(0);
+    expect(new URL(page.url()).pathname).toBe("/");
+  });
 
   test("menu links still close the menu and reach the chapter", async ({ page }) => {
     await page.goto("/");
