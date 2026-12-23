@@ -1,0 +1,25 @@
+# AWS Amplify Hosting build settings for the static export.
+#
+# The site is plain static files in out/ (next.config.ts sets output: "export"),
+# so the Amplify app must use the static WEB platform, not WEB_COMPUTE.
+# See README.md, "Deploying to AWS Amplify", before connecting this branch.
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - nvm install 22
+        - nvm use 22
+        - node --version
+        - npm ci
+    build:
+      commands:
+        - npm run build
+  artifacts:
+    baseDirectory: out
+    files:
+      - "**/*"
+  cache:
+    paths:
+      - node_modules/**/*
+      - .next/cache/**/*
