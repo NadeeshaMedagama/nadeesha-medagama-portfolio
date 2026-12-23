@@ -52,8 +52,19 @@ test.describe("home page", () => {
       expect.arrayContaining([
         expect.stringContaining("github.com"),
         expect.stringContaining("linkedin.com"),
+        expect.stringContaining("medium.com"),
+        expect.stringContaining("instagram.com"),
+        expect.stringContaining("facebook.com"),
       ]),
     );
+
+    // Google reads the page's dates as DateTime: a date alone is reported as invalid.
+    const profilePage = data["@graph"].find(
+      (node: { "@type": string }) => node["@type"] === "ProfilePage",
+    );
+    for (const date of [profilePage.dateCreated, profilePage.dateModified]) {
+      expect(date).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+05:30$/);
+    }
   });
 
   test("serves robots.txt, sitemap.xml and the web manifest", async ({ request }) => {
