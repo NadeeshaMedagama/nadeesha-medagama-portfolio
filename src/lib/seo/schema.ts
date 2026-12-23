@@ -53,6 +53,17 @@ export const ids = {
 
 const ref = (id: string): IdReference => ({ "@id": id });
 
+/** Sri Lanka time (UTC+05:30, no daylight saving), where the pages are published. */
+const PUBLISHED_TIME_ZONE = "+05:30";
+
+/**
+ * A day from the content files (YYYY-MM-DD) as the date and time Google reads
+ * for dateCreated, datePublished and dateModified: the start of that day in
+ * Sri Lanka. Google documents these as DateTime, and Search Console reports a
+ * date alone as "Invalid datetime value".
+ */
+const dateTime = (day: string) => `${day}T00:00:00${PUBLISHED_TIME_ZONE}`;
+
 function imageObject(id: string, image: SeoImage): ImageObject {
   return { "@type": "ImageObject", "@id": id, contentUrl: image.url, caption: image.alt };
 }
@@ -120,7 +131,16 @@ function person(): Person {
     memberOf: memberships as unknown as PersonNode["memberOf"],
     address: { "@type": "PostalAddress", addressCountry: "LK" },
     knowsAbout: knowsAbout(),
-    sameAs: [profile.social.github, profile.social.linkedin, profile.social.medium],
+    // Every profile in Nadeesha's name, so search engines tie them to one person.
+    // Instagram and Facebook are linked only from the footer, but are listed here
+    // (Nadeesha's choice, 23 December 2026).
+    sameAs: [
+      profile.social.github,
+      profile.social.linkedin,
+      profile.social.medium,
+      profile.social.instagram,
+      profile.social.facebook,
+    ],
   };
 }
 
@@ -143,8 +163,8 @@ export function profilePageGraph(page: ProfileSeoPage): Graph {
     isPartOf: ref(ids.website),
     mainEntity: ref(ids.person),
     primaryImageOfPage: ref(ids.portraitSquare),
-    dateCreated: page.published,
-    dateModified: page.updated,
+    dateCreated: dateTime(page.published),
+    dateModified: dateTime(page.updated),
     inLanguage: siteLanguage,
   };
   return { "@context": "https://schema.org", "@graph": [profilePage, website(), ...personNodes()] };
@@ -199,8 +219,8 @@ export function caseStudyGraph(page: CaseStudySeoPage): Graph {
     breadcrumb: ref(ids.breadcrumb(url)),
     primaryImageOfPage: imageRefs[0],
     mainEntity: ref(ids.article(url)),
-    datePublished: page.published,
-    dateModified: page.updated,
+    datePublished: dateTime(page.published),
+    dateModified: dateTime(page.updated),
     inLanguage: siteLanguage,
   };
 
@@ -216,8 +236,8 @@ export function caseStudyGraph(page: CaseStudySeoPage): Graph {
     author: ref(ids.person),
     publisher: ref(ids.person),
     image: imageRefs,
-    datePublished: page.published,
-    dateModified: page.updated,
+    datePublished: dateTime(page.published),
+    dateModified: dateTime(page.updated),
     ...(project.stack.length > 0 && { keywords: project.stack.join(", ") }),
     inLanguage: siteLanguage,
   };

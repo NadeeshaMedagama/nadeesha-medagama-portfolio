@@ -1,23 +1,29 @@
 name: Deploy production check
 
-# Vercel deploys main to production through its GitHub connection. When Vercel
-# reports that a production deployment succeeded (or that a deployment was
-# promoted, for example by a rollback), this workflow checks the live site with
-# scripts/check-live.mjs: every page in the sitemap, the security and cache
-# headers, the trailing-slash redirect, the 404 page and the site files.
-# Run it by hand to check production at any time. It needs no secrets.
+# Vercel deploys main to production through its GitHub connection. After each
+# push to main, this workflow waits until Vercel reports that commit as
+# deployed, then checks the live site with scripts/check-live.mjs: every page
+# in the sitemap, the security and cache headers, the trailing-slash redirect,
+# the 404 page, the contact function and the site files. It needs no secrets.
 #
-# Vercel sends these repository_dispatch events by itself once the repository
-# is connected. GitHub runs this workflow for them only from the default branch.
+# Vercel reports a deployment as a commit status named "Vercel" ("Deployment
+# has completed"). It can also send repository_dispatch events, but on this
+# repository it did not (checked 23 December 2026), so the push does the work.
+# A promotion (an Instant Rollback, for example) is checked if Vercel sends its
+# event; otherwise run this workflow by hand, which checks production as it is.
+# GitHub runs it for pushes and events only from the default branch's copy.
 
 on:
+  push:
+    branches: [main]
   repository_dispatch:
-    types: [vercel.deployment.success, vercel.deployment.promoted]
+    types: [vercel.deployment.promoted]
   workflow_dispatch:
 
 run-name: >-
   ${{ github.event_name == 'repository_dispatch'
   && format('Production check of {0} ({1})', github.event.client_payload.git.shortSha, github.event.action)
+  || github.event_name == 'push' && format('Production check of {0}', github.sha)
   || 'Production check' }}
 
 permissions: {}
@@ -31,14 +37,40 @@ jobs:
     name: Check the live site
     # Vercel sends events for preview deployments too; those are behind
     # Vercel Authentication, so only production is checked.
-    if: github.event_name == 'workflow_dispatch' || github.event.client_payload.environment == 'production'
+    if: github.event_name != 'repository_dispatch' || github.event.client_payload.environment == 'production'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     permissions:
       contents: read
+      statuses: read
     env:
       SITE_URL: ${{ vars.SITE_URL || 'https://www.nadeesham.dev' }}
     steps:
+      # Checking before Vercel has finished would test the previous deployment.
+      - name: Wait for Vercel to deploy this commit
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          # The newest "Vercel" status on the commit: pending while it builds,
+          # success once the deployment is live, failure or error if it broke.
+          for _ in $(seq 1 80); do
+            state=$(gh api "repos/$REPO/commits/$SHA/statuses" \
+              --jq '[.[] | select(.context | startswith("Vercel"))][0].state // "none"')
+            case "$state" in
+              success) echo "Vercel has deployed $SHA."; exit 0 ;;
+              failure | error)
+                echo "::error::Vercel's deployment of $SHA failed ($state)."
+                exit 1
+                ;;
+            esac
+            sleep 15
+          done
+          echo "::error::Vercel did not finish deploying $SHA within 20 minutes."
+          exit 1
+
       # The deployed commit's own check script and headers, not main's.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

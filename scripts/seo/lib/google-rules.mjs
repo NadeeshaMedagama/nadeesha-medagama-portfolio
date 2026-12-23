@@ -20,6 +20,8 @@ import { isSubtypeOf } from "./vocabulary.mjs";
 const GOOGLE_ARTICLE_TYPES = ["Article", "NewsArticle", "BlogPosting"];
 const MIN_IMAGE_PIXELS = 50_000;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}/;
+/** A date with a time and a time zone, as Google reads its DateTime properties. */
+const ZONED_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
 
 const asList = (value) => (value === undefined ? [] : Array.isArray(value) ? value : [value]);
 const typesOf = (node) => asList(node?.["@type"]);
@@ -93,6 +95,20 @@ export async function googleRules(index, page, imageAt) {
     const last = isoDate(node[modified]);
     if (!first) soft("google.date-missing", `Add ${created} (ISO 8601).`, at);
     if (!last) soft("google.date-missing", `Add ${modified} (ISO 8601).`, at);
+    // schema.org allows a date alone here, but Google documents these as
+    // DateTime: Search Console reports "2026-01-10" as an invalid datetime.
+    for (const [property, value] of [
+      [created, first],
+      [modified, last],
+    ]) {
+      if (value && !ZONED_DATE_TIME.test(value)) {
+        soft(
+          "google.datetime",
+          `${property} "${value}" needs a time and time zone, such as "${value.slice(0, 10)}T09:00:00+00:00": Search Console reports a date alone as an invalid datetime.`,
+          at,
+        );
+      }
+    }
     if (first && last && last.slice(0, 10) < first.slice(0, 10)) {
       report(
         "google.date-order",

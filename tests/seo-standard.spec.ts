@@ -44,7 +44,12 @@ test.describe("SEO check, standard mode", () => {
 
   const mutations: [string, string, string, string][] = [
     ["robots.blocked", "robots.txt", "User-agent: *\nAllow: /", "User-agent: *\nDisallow: /"],
-    ["value.date", "about.html", '"dateCreated": "2026-01-10"', '"dateCreated": "10/01/2026"'],
+    [
+      "value.date",
+      "about.html",
+      '"dateCreated": "2026-01-10T09:00:00+00:00"',
+      '"dateCreated": "10/01/2026"',
+    ],
     [
       "vocabulary.unknown-property",
       "index.html",
@@ -67,6 +72,21 @@ test.describe("SEO check, standard mode", () => {
     ["head.canonical", "about.html", 'href="https://example.com/about"', 'href="/about"'],
     ["head.og-image", "og.png", "", ""],
   ];
+
+  test("a date without a time is a warning, as in Search Console", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "seo-standard-"));
+    try {
+      await cp(FIXTURE, dir, { recursive: true });
+      const path = join(dir, "about.html");
+      const text = await readFile(path, "utf8");
+      await writeFile(path, text.replace('"2026-01-10T09:00:00+00:00"', '"2026-01-10"'));
+      const report = await audit(dir);
+      expect(rules(report, "error")).toEqual([]);
+      expect(rules(report, "warning")).toContain("google.datetime");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 
   for (const [rule, file, from, to] of mutations) {
     test(`reports ${rule} as an error`, async () => {

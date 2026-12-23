@@ -25,7 +25,8 @@ export const profile: Profile = {
     github: "https://github.com/NadeeshaMedagama",
     linkedin: "https://www.linkedin.com/in/nadeesha-medagama-5aa827287/",
     medium: "https://medium.com/@nadeeshamedagama",
-    // Added at Nadeesha's request on 23 December 2026, for the footer.
+    // Added at Nadeesha's request on 23 December 2026: linked from the footer
+    // only, and listed in the JSON-LD sameAs.
     instagram: "https://www.instagram.com/nadeesha_medagama/",
     facebook: "https://www.facebook.com/nadeesha.medagama/",
   },
