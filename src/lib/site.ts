@@ -40,9 +40,14 @@ export const navigation: NavItem[] = [
   { id: "about", label: "About", href: "/#about" },
   { id: "experience", label: "Experience", href: "/#experience" },
   { id: "projects", label: "Projects", href: "/#projects" },
-  { id: "research", label: "Research", href: "/#research" },
   { id: "skills", label: "Skills", href: "/#skills" },
+  { id: "research", label: "Research", href: "/#research" },
   { id: "education", label: "Education", href: "/#education" },
   { id: "writing", label: "Writing", href: "/#writing" },
   { id: "contact", label: "Contact", href: "/#contact" },
 ];
+
+/** Chapter numbers, as on each section's kicker and in the navigation: 01 About … 08 Contact. */
+export function chapterNumber(id: string): string {
+  return String(navigation.findIndex((item) => item.id === id) + 1).padStart(2, "0");
+}
