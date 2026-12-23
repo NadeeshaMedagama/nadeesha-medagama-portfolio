@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { horizontalOverflow, trackErrors } from "./helpers";
+import { horizontalOverflow, needsGpu, trackErrors } from "./helpers";
 
 /**
  * The contact form in the browser. The function (/api/contact) and Cloudflare
@@ -316,6 +316,7 @@ test.describe("contact form", () => {
   });
 
   test("in the 3D view, a link straight to Contact shows the form at once", async ({ page }) => {
+    await needsGpu(page);
     await standIn(page);
     await page.goto("/#contact");
     await expect(page.locator("html")).toHaveAttribute("data-experience", "immersive");
