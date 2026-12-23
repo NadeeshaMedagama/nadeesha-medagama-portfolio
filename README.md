@@ -2,7 +2,7 @@
 
 The personal portfolio of Nadeesha Medagama, Software Engineering undergraduate at the
 University of Kelaniya. It is a static site built with Next.js and hosted on Vercel at
-<https://nadeesha-medagama.vercel.app>.
+<https://www.nadeesham.dev> (the bare domain, `nadeesham.dev`, redirects there).
 
 ## Stack
 
@@ -36,23 +36,23 @@ deployment (see [Contact form](#contact-form)).
 
 ## Scripts
 
-| Script                   | What it does                                                                                                          |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`            | Development server                                                                                                    |
-| `npm run build`          | Static export to `out/`, then the SEO check (the build fails on any problem)                                          |
-| `npm run preview`        | Serves `out/` on port 4173, with Vercel-like routing, compression and headers                                         |
-| `npm run seo:check`      | Checks the built site's SEO and structured data                                                                       |
-| `npm run seo:dashboard`  | Opens the local schema and SEO dashboard (`seo-report/index.html`)                                                    |
-| `npm run seo:vocabulary` | Refreshes the pinned schema.org vocabulary the check uses                                                             |
-| `npm run check:live`     | Checks a running copy of the site over HTTP, for example `npm run check:live -- https://nadeesha-medagama.vercel.app` |
-| `npm run typecheck`      | TypeScript, no output                                                                                                 |
-| `npm run lint`           | ESLint (Next.js core web vitals and TypeScript rules)                                                                 |
-| `npm run format`         | Prettier, including Tailwind class order                                                                              |
-| `npm test`               | Playwright tests against `out/` (build first); `test:e2e` is the same                                                 |
-| `npm run check`          | Typecheck, lint, format check, build and tests, in that order                                                         |
-| `npm run images`         | Rebuilds the profile images from `docs/` and every icon from the vector logo                                          |
-| `npm run screenshots`    | Captures project screenshots from their live deployments                                                              |
-| `npm run posters`        | Captures the hero posters (stills of the 3D opening, day and night) from a running preview (`npm run preview` first)  |
+| Script                   | What it does                                                                                                         |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`            | Development server                                                                                                   |
+| `npm run build`          | Static export to `out/`, then the SEO check (the build fails on any problem)                                         |
+| `npm run preview`        | Serves `out/` on port 4173, with Vercel-like routing, compression and headers                                        |
+| `npm run seo:check`      | Checks the built site's SEO and structured data                                                                      |
+| `npm run seo:dashboard`  | Opens the local schema and SEO dashboard (`seo-report/index.html`)                                                   |
+| `npm run seo:vocabulary` | Refreshes the pinned schema.org vocabulary the check uses                                                            |
+| `npm run check:live`     | Checks a running copy of the site over HTTP, for example `npm run check:live -- https://www.nadeesham.dev`           |
+| `npm run typecheck`      | TypeScript, no output                                                                                                |
+| `npm run lint`           | ESLint (Next.js core web vitals and TypeScript rules)                                                                |
+| `npm run format`         | Prettier, including Tailwind class order                                                                             |
+| `npm test`               | Playwright tests against `out/` (build first); `test:e2e` is the same                                                |
+| `npm run check`          | Typecheck, lint, format check, build and tests, in that order                                                        |
+| `npm run images`         | Rebuilds the profile images from `docs/` and every icon from the vector logo                                         |
+| `npm run screenshots`    | Captures project screenshots from their live deployments                                                             |
+| `npm run posters`        | Captures the hero posters (stills of the 3D opening, day and night) from a running preview (`npm run preview` first) |
 
 The tests use the installed Google Chrome on your own machine and Playwright's
 Chromium in CI. To use Playwright's Chromium locally, install it once with
@@ -411,11 +411,14 @@ merge to `main` goes live in production. No Vercel token is stored in GitHub.
 
 1. In Vercel, choose Add New, Project, and import the GitHub repository. Vercel asks
    to install its GitHub app with access to the repository.
-2. Set the project name to `nadeesha-medagama`, so the address is
-   `nadeesha-medagama.vercel.app`. The root directory is `./`. Leave the framework
+2. Set the project name to `nadeesha-medagama`. The root directory is `./`. Leave the framework
    preset, build and install commands and output directory alone: `vercel.json` sets
    them (framework Other, output `out/`), and its settings win over the dashboard's.
 3. Deploy. The production branch is `main`.
+4. Domains: add `www.nadeesham.dev` and `nadeesham.dev`, with the bare domain
+   redirecting (308) to `www`. The site's canonical address is `https://www.nadeesham.dev`
+   (`DEFAULT_SITE_URL` in `src/lib/site.ts`), so it must be the one that serves the
+   pages, not the one that redirects.
 
 How it fits together:
 
@@ -425,6 +428,10 @@ How it fits together:
 - Vercel serves `out/` as it is and deploys `api/contact.ts` as a function beside it.
   The framework is set to Other because the Next.js preset would not serve a static
   export together with a function from `api/`.
+- Vercel compiles the function with the nearest `tsconfig.json`, `api/tsconfig.json`,
+  which makes CommonJS. Compiled with the site's own settings (ES modules), it could not
+  be loaded and every request failed with `FUNCTION_INVOCATION_FAILED`. A test in
+  `tests/contact-api.spec.ts` builds it the same way and calls it.
 - Bare page paths (`/projects/devchoreo`) redirect permanently to the trailing-slash
   URL through a `redirects` rule in `vercel.json` that leaves `/api/` and `/_next/`
   alone. (Vercel's `trailingSlash` setting would also redirect `/api/contact`.) A test
@@ -437,7 +444,7 @@ How it fits together:
   to production.
 - After each production deployment the Deploy production check workflow tests the
   live site. Run the same check yourself with
-  `npm run check:live -- https://nadeesha-medagama.vercel.app`.
+  `npm run check:live -- https://www.nadeesham.dev`.
 - To undo a bad deployment, promote an earlier one in the Vercel dashboard (Instant
   Rollback). The live check runs again for it.
 
@@ -447,7 +454,7 @@ without any of them; the contact form needs the five marked "form" (see
 
 | Variable                       | Purpose                                                                   |
 | ------------------------------ | ------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SITE_URL`         | Public origin for a custom domain (default: the vercel.app address)       |
+| `NEXT_PUBLIC_SITE_URL`         | Public origin, only to override the default `https://www.nadeesham.dev`   |
 | `GOOGLE_SITE_VERIFICATION`     | Search Console ownership tag (HTML tag method, content only)              |
 | `BING_SITE_VERIFICATION`       | Bing Webmaster Tools ownership tag                                        |
 | `RESEND_API_KEY`               | Form. Resend key with sending access only. Secret                         |
@@ -459,11 +466,18 @@ without any of them; the contact form needs the five marked "form" (see
 
 **After going live**
 
-1. Search Console: add the URL-prefix property `https://nadeesha-medagama.vercel.app/`,
-   verify with the HTML tag (set `GOOGLE_SITE_VERIFICATION`, redeploy), then submit
-   `sitemap.xml` and request indexing of the home page.
-2. Run the Rich Results Test on the home page and one case study (links in the dashboard).
-3. Check a share preview, for example with the LinkedIn Post Inspector.
+1. Search Console: add a **Domain** property for `nadeesham.dev` and verify it with the
+   TXT record Google gives you, added at the domain's DNS provider (name.com). It
+   covers `www`, the bare domain and both protocols, and needs no redeploy. (Or add the
+   URL-prefix property `https://www.nadeesham.dev/` and verify with the HTML tag: set
+   `GOOGLE_SITE_VERIFICATION` and redeploy.) Then submit `https://www.nadeesham.dev/sitemap.xml`
+   and, in URL Inspection, request indexing of the home page.
+2. Bing Webmaster Tools: import the site from Search Console (no tag needed), or verify
+   with the HTML meta tag through `BING_SITE_VERIFICATION`.
+3. Run the Rich Results Test on the home page and one case study (links in the dashboard).
+4. Check a share preview, for example with the LinkedIn Post Inspector.
+5. Link to `https://www.nadeesham.dev` from the website field of your GitHub, LinkedIn and Medium
+   profiles: links from profiles in the same name are what tie the name to the site.
 
 `amplify.yml` and `customHttp.yml` are from the earlier AWS Amplify setup and are not
 used by Vercel.
@@ -499,10 +513,10 @@ the form, so readers who never use it load nothing from Cloudflare.
    Wait until the domain shows Verified. Then API Keys, Create API key, with
    permission "Sending access" (limited to that domain if you like).
 2. **Cloudflare Turnstile**: in the Cloudflare dashboard, Turnstile, Add widget. Mode
-   Managed (it shows a checkbox only when Cloudflare is unsure). Hostnames:
-   `nadeesha-medagama.vercel.app`, plus your own domain if the site moves to one
-   (a hostname also covers its subdomains). Do not add `vercel.app` itself: that
-   would allow every site on Vercel. Copy the site key and the secret key.
+   Managed (it shows a checkbox only when Cloudflare is unsure). Hostname:
+   `nadeesham.dev` (a hostname also covers its subdomains, so `www` too). Do not add
+   `vercel.app` itself: that would allow every site on Vercel. Copy the site key and the
+   secret key.
 3. **Vercel**, Project Settings, Environment Variables:
    - for **Production**: `RESEND_API_KEY`, `CONTACT_TO_EMAIL`, `CONTACT_FROM_EMAIL`
      (an address on the verified domain), `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`,
@@ -532,7 +546,7 @@ the form, so readers who never use it load nothing from Cloudflare.
 Until a real message has arrived this way, treat the form as untested. The automated
 tests stand in for Cloudflare and Resend, so they cannot prove delivery.
 
-After a production deployment, `npm run check:live -- https://nadeesha-medagama.vercel.app`
+After a production deployment, `npm run check:live -- https://www.nadeesham.dev`
 also checks that `/api/contact` answers with its key (it never sends a message).
 
 **Where there is no function**: `next dev`, the local preview and the Docker image
@@ -570,7 +584,7 @@ permissions it needs, and pull requests from forks never run with secrets.
 | `DOCKERHUB_USERNAME`   | Secret   | Docker Hub             | Docker Hub user name                                                                                                 |
 | `DOCKERHUB_TOKEN`      | Secret   | Docker Hub             | Docker Hub access token with read and write access                                                                   |
 | `COPILOT_REVIEW_TOKEN` | Secret   | Copilot code review    | Fine-grained token with "Pull requests: read and write" on this repository, from an account with Copilot code review |
-| `SITE_URL`             | Variable | CI, live check, images | Only for a custom domain; default `https://nadeesha-medagama.vercel.app`                                             |
+| `SITE_URL`             | Variable | CI, live check, images | Only to override the default `https://www.nadeesham.dev`; leave unset                                                |
 | `DOCKERHUB_REPOSITORY` | Variable | Docker Hub             | Optional image name; default `<username>/nadeesha-medagama-portfolio`                                                |
 
 Without its secret, Copilot code review skips with a notice and Docker Hub stops with
