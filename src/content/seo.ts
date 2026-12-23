@@ -20,7 +20,7 @@ const LAUNCH = "2026-12-22";
 
 export const homeSeo: PageSeo = {
   description:
-    "Software Engineering undergraduate at the University of Kelaniya and former Software Engineering Intern at WSO2. Projects and writing on cloud, DevOps and AI.",
+    "Nadeesha Medagama, Software Engineering undergraduate at the University of Kelaniya and former WSO2 intern. Projects and writing on cloud, DevOps and AI.",
   published: LAUNCH,
   updated: LAUNCH,
 };
