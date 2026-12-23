@@ -372,6 +372,13 @@ build.
   chapter; a second click during a glide goes to the new chapter; back to top works;
   reduced motion turns it off; on a phone, menu links still close the menu and reach
   the chapter.
+- **Release version tests** (`tests/release-version.spec.ts`): Release takes any
+  typed version newer than the latest release, with or without a `v`; with none typed
+  it bumps the latest by patch, minor or major as `npm version` does (the first release
+  is `package.json`'s version); it refuses older or equal versions and says which would
+  do, a version already on another commit, runs off `main`, tags not on `main`, and
+  anything that is not a version; a re-run continues the same release; the step reads
+  tags from a real git repository and writes its outputs.
 - **Contact form tests** (`tests/contact-form.spec.ts`, `tests/contact-api.spec.ts`):
   the form sits beside the details on wide screens and above them on phones; every
   field is labelled; an empty send marks each required field and focuses the first;
@@ -547,7 +554,7 @@ it.
 | Dependabot updates (`.github/dependabot.yml`)          | Weekly                                           | Pull requests for npm, GitHub Actions and Docker base image updates                                                                |
 | Dependabot auto-merge (`dependabot-auto-merge.yml`)    | Dependabot pull requests                         | Auto-merges patch and minor npm and Actions updates once the required checks pass                                                  |
 | Dependency updates (`dependency-updates.yml`)          | Weekly, by hand                                  | Refreshes the lock file, applies `npm audit fix`, updates the schema.org vocabulary, opens one pull request                        |
-| Release (`release.yml`)                                | By hand from `main`, or a `v*.*.*` tag is pushed | Checks the version, runs CI, tags the commit (by hand), packages the site with checksums, creates a draft release                  |
+| Release (`release.yml`)                                | By hand from `main`, or a `v*.*.*` tag is pushed | Picks or checks the version (any newer one), runs CI, tags the commit (by hand), packages the site with checksums, creates a draft |
 | Deploy production check (`deploy-production.yml`)      | Vercel reports a production deployment, by hand  | Checks the live site: every page, headers, cache rules, redirects, 404, site files                                                 |
 | Publish images to Docker Hub (`publish-dockerhub.yml`) | A release is published, by hand                  | Pushes the nginx image for amd64 and arm64, with provenance and SBOM                                                               |
 | Publish to GitHub Packages (`publish-ghcr.yml`)        | A release is published, by hand                  | Pushes the same image to `ghcr.io`, with a provenance attestation                                                                  |
@@ -589,21 +596,24 @@ a clear error.
 
 **Making a release**
 
-First set the version on `main`:
+Any version newer than the latest release can be released. The tag is the version:
+`package.json`'s version is not checked or changed (the site does not use it). Start
+Release in either of two ways:
 
-```bash
-npm version 1.1.0 --no-git-tag-version   # bump package.json and the lock file, merge to main
-```
+- **By hand**: Actions, Release, Run workflow. Leave "Use workflow from" on `main`.
+  Type any version (`1.0.1`, `v2.0.0`, `1.3.0-beta.1`), or leave it empty and pick
+  **patch**, **minor** or **major** to bump the latest release (`v1.0.0` to `v1.0.1`,
+  `v1.1.0` or `v2.0.0`; with no release yet, the first is `package.json`'s version).
+  It runs the whole CI/CD pipeline on `main`'s latest commit, and only when
+  everything passes tags that commit and makes the draft.
+- **With a tag** on a commit on `main`: `git tag v1.1.0 && git push origin v1.1.0`.
 
-Then start Release in either of two ways:
-
-- **By hand**: Actions, Release, Run workflow. Leave "Use workflow from" on `main`,
-  and type the version (`1.1.0`) or leave it empty to release the version in
-  `package.json`. It checks the version, runs the whole CI/CD pipeline on `main`'s
-  latest commit, and only when everything passes tags that commit `v1.1.0` and makes
-  the draft. It refuses a version that does not match `package.json`, a tag that
-  already exists, and runs from any other branch.
-- **With a tag**: `git tag v1.1.0 && git push origin v1.1.0`.
+Either way it refuses a version that is not newer than the latest release (so
+Docker's `latest`, the action's `v1` and GitHub's Latest release always point at the
+newest), a tag on a commit that is not on `main`, and anything that is not a version.
+The run's summary says which version it releases and the release before it. To retry
+a failed run, use "Re-run failed jobs": it keeps the same version. The rules are in
+`scripts/release/version.mjs`, tested by `tests/release-version.spec.ts`.
 
 Then open Releases on GitHub, check the draft, tick "Publish this Action to the GitHub
 Marketplace" if the action changed, and publish. Publishing publishes the images and
