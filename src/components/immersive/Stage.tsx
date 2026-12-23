@@ -23,6 +23,8 @@ import { World } from "./scene/World";
 interface StageProps {
   onReady: () => void;
   onError: (error: unknown) => void;
+  /** WebGL is drawn without a GPU (lib/immersive/webgl.ts): use the lightest scene. */
+  software?: boolean;
 }
 
 declare global {
@@ -136,8 +138,8 @@ function SharedClock() {
   return null;
 }
 
-export default function Stage({ onReady, onError }: StageProps) {
-  const quality = useMemo(() => detectQuality(), []);
+export default function Stage({ onReady, onError, software = false }: StageProps) {
+  const quality = useMemo(() => detectQuality(software), [software]);
   const layout = useMemo(
     () =>
       createWorldLayout({
