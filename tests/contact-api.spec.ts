@@ -1,4 +1,9 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { dirname, join, relative } from "node:path";
 import { expect, test } from "@playwright/test";
+import ts from "typescript";
 import { handleContact } from "../src/server/contact";
 
 /**
@@ -298,6 +303,47 @@ test.describe("contact function", () => {
     const put = await handleContact(new Request(`${SITE}/api/contact`, { method: "PUT" }));
     expect(put.status).toBe(405);
     expect(calls).toHaveLength(0);
+  });
+
+  test("Vercel's build of the function loads in Node and answers", async () => {
+    // Vercel compiles api/contact.ts with the tsconfig.json nearest to it, file
+    // by file, into a package with no "type": "module". Built with the site's
+    // own settings (ES modules), the output could not be loaded at all and
+    // every request failed with FUNCTION_INVOCATION_FAILED.
+    const root = process.cwd();
+    const configPath = ts.findConfigFile(join(root, "api"), ts.sys.fileExists);
+    expect(configPath).toBe(join(root, "api", "tsconfig.json"));
+    const { config } = ts.readConfigFile(configPath!, ts.sys.readFile);
+    const parsed = ts.parseJsonConfigFileContent(config, ts.sys, dirname(configPath!));
+    expect(parsed.errors).toEqual([]);
+
+    const out = mkdtempSync(join(tmpdir(), "contact-function-"));
+    try {
+      for (const file of parsed.fileNames) {
+        const { outputText } = ts.transpileModule(readFileSync(file, "utf8"), {
+          compilerOptions: parsed.options,
+          fileName: file,
+        });
+        expect(outputText, `${relative(root, file)} compiles to CommonJS`).not.toMatch(
+          /^\s*(import|export)\s/m,
+        );
+        const target = join(out, relative(root, file).replace(/\.ts$/, ".js"));
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, outputText);
+      }
+      writeFileSync(join(out, "package.json"), JSON.stringify({ private: true }));
+      symlinkSync(join(root, "node_modules"), join(out, "node_modules"), "dir");
+
+      const entry = join(out, "api", "contact.js");
+      const built = createRequire(entry)(entry) as {
+        default: { fetch: (request: Request) => Promise<Response> };
+      };
+      const response = await built.default.fetch(new Request(`${SITE}/api/contact`));
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ siteKey: ENV.TURNSTILE_SITE_KEY });
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
   });
 
   test("without its settings the function sends nothing and says so", async () => {
