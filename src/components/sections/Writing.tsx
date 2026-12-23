@@ -2,7 +2,8 @@ import { ArrowUpRight } from "lucide-react";
 import { articles } from "@/content/articles";
 import { profile } from "@/content/profile";
 import { ExternalLink } from "@/components/ui/ExternalLink";
-import { SectionHeader } from "@/components/ui/SectionHeader";
+import { BEAT } from "@/lib/immersive/layout";
+import { ChapterHeader } from "./ChapterHeader";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -11,28 +12,29 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
-/** Recent Medium articles, newest first. Each card links to the article. */
+/** Chapter 07. Recent Medium articles, newest first. Each card links to the article. */
 export function Writing() {
   const recent = articles.slice(0, 6);
   return (
     <section
       id="writing"
       aria-labelledby="writing-heading"
-      className="border-t border-rule section-pad"
+      data-beat={BEAT.writing}
+      className="chapter"
     >
       <div className="container-page">
-        <SectionHeader id="writing" title="Writing">
+        <ChapterHeader id="writing" kicker="Writing" title="Notes from the build">
           <p>I write on Medium about the systems I build and the computer science behind them.</p>
-        </SectionHeader>
+        </ChapterHeader>
 
         <ol className="mt-10 grid gap-5 md:grid-cols-2">
           {recent.map((article) => (
-            <li key={article.href} className="flex">
+            <li key={article.href} data-reveal className="flex">
               <a
                 href={article.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group flex w-full flex-col card p-6 transition-colors hover:border-accent"
+                className="group panel flex w-full flex-col p-6 transition-colors hover:border-accent"
               >
                 <span className="flex flex-wrap items-center gap-x-3 gap-y-2 meta text-muted">
                   <time dateTime={article.date}>{dateFormat.format(new Date(article.date))}</time>
