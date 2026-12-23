@@ -1,0 +1,12 @@
+.next
+out
+node_modules
+playwright-report
+test-results
+public
+docs
+package-lock.json
+seo-report
+scripts/seo/schemaorg-vocabulary.json
+.vercel
+tests/fixtures
