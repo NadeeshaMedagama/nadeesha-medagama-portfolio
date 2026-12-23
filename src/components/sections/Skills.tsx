@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { skills } from "@/content/skills";
 import { projects } from "@/content/projects";
-import { SectionHeader } from "@/components/ui/SectionHeader";
+import { BEAT } from "@/lib/immersive/layout";
 import { cn } from "@/lib/cn";
+import { ChapterHeader } from "./ChapterHeader";
+import { SkillFocusArea } from "./SkillFocusArea";
 
 /** Find where a project named in the evidence list can be read about on this site. */
 function evidenceHref(title: string): string | undefined {
@@ -16,20 +18,25 @@ const levelStyles = {
   working: "border-rule bg-surface text-muted",
 };
 
-/** Technologies grouped by area. Each is marked hands-on or working knowledge. No percentages. */
+/**
+ * Chapter 04. Technologies grouped by area. Each is marked hands-on or working
+ * knowledge. No percentages. In the immersive view the 3D network has one node
+ * per group; pointing at a group here lights its node.
+ */
 export function Skills() {
   return (
     <section
       id="skills"
       aria-labelledby="skills-heading"
-      className="border-t border-rule section-pad"
+      data-beat={BEAT.skills}
+      className="chapter"
     >
       <div className="container-page">
-        <SectionHeader id="skills" title="Skills and tools">
+        <ChapterHeader id="skills" kicker="Skills" title="Software, cloud, automation and AI">
           <p>Grouped by what they are for. I only list tools I have used, and I mark how.</p>
-        </SectionHeader>
+        </ChapterHeader>
 
-        <dl className="mt-8 flex flex-wrap gap-x-8 gap-y-3 text-[0.9375rem]">
+        <dl data-reveal className="mt-8 flex flex-wrap gap-x-8 gap-y-3 text-[0.9375rem]">
           <div className="flex items-center gap-2.5">
             <dt>
               <span
@@ -55,14 +62,16 @@ export function Skills() {
           </div>
         </dl>
 
-        <div className="mt-10 grid gap-5 md:grid-cols-2">
-          {skills.map((group) => (
+        <SkillFocusArea className="mt-10 grid gap-5 md:grid-cols-2 immersive:lg:max-w-[52rem]">
+          {skills.map((group, index) => (
             <section
               key={group.name}
-              aria-labelledby={`skills-${group.name}`}
-              className="flex flex-col card p-6"
+              data-reveal
+              data-skill-index={index}
+              aria-labelledby={`skills-group-${index}`}
+              className="panel flex flex-col p-6 transition-colors hover:border-glow/70"
             >
-              <h3 id={`skills-${group.name}`} className="font-bold">
+              <h3 id={`skills-group-${index}`} className="font-bold">
                 {group.name}
               </h3>
               <ul className="mt-4 flex flex-wrap gap-2">
@@ -109,7 +118,7 @@ export function Skills() {
               )}
             </section>
           ))}
-        </div>
+        </SkillFocusArea>
       </div>
     </section>
   );
