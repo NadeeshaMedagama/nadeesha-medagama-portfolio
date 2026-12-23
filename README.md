@@ -442,9 +442,9 @@ How it fits together:
 - Preview deployments are protected by Vercel Authentication and sent with
   `X-Robots-Tag: noindex`, so only production is indexed. Canonical URLs always point
   to production.
-- After each production deployment the Deploy production check workflow tests the
-  live site. Run the same check yourself with
-  `npm run check:live -- https://www.nadeesham.dev`.
+- After each push to `main`, the Deploy production check workflow waits for Vercel's
+  commit status to say the deployment has completed, then tests the live site. Run
+  the same check yourself with `npm run check:live -- https://www.nadeesham.dev`.
 - To undo a bad deployment, promote an earlier one in the Vercel dashboard (Instant
   Rollback). The live check runs again for it.
 
@@ -560,19 +560,19 @@ merge to `main`. Releases publish the Docker images and the Marketplace action.
 Pushing a version tag only makes a draft, and nothing is published until you publish
 it.
 
-| Workflow (file)                                        | When it runs                                     | What it does                                                                                                                       |
-| ------------------------------------------------------ | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| CI/CD pipeline (`ci.yml`)                              | Pushes to main, pull requests, by hand, Release  | Types, lint, formatting, build with the strict SEO check, end-to-end tests, action self-test, Docker image test, dependency review |
-| CodeQL security analysis (`codeql.yml`)                | Pushes to main, pull requests, weekly            | Code scanning of the TypeScript and the workflows                                                                                  |
-| Copilot code review (`copilot-review.yml`)             | A pull request opens or leaves draft             | Requests a Copilot review, guided by `.github/copilot-instructions.md`                                                             |
-| Dependabot updates (`.github/dependabot.yml`)          | Weekly                                           | Pull requests for npm, GitHub Actions and Docker base image updates                                                                |
-| Dependabot auto-merge (`dependabot-auto-merge.yml`)    | Dependabot pull requests                         | Auto-merges patch and minor npm and Actions updates once the required checks pass                                                  |
-| Dependency updates (`dependency-updates.yml`)          | Weekly, by hand                                  | Refreshes the lock file, applies `npm audit fix`, updates the schema.org vocabulary, opens one pull request                        |
-| Release (`release.yml`)                                | By hand from `main`, or a `v*.*.*` tag is pushed | Picks or checks the version (any newer one), runs CI, tags the commit (by hand), packages the site with checksums, creates a draft |
-| Deploy production check (`deploy-production.yml`)      | Vercel reports a production deployment, by hand  | Checks the live site: every page, headers, cache rules, redirects, 404, site files                                                 |
-| Publish images to Docker Hub (`publish-dockerhub.yml`) | A release is published, by hand                  | Pushes the nginx image for amd64 and arm64, with provenance and SBOM                                                               |
-| Publish to GitHub Packages (`publish-ghcr.yml`)        | A release is published, by hand                  | Pushes the same image to `ghcr.io`, with a provenance attestation                                                                  |
-| Publish Marketplace (`publish-marketplace.yml`)        | A release is published, by hand                  | Checks `action.yml`, runs the action, moves the major tag (`v1`)                                                                   |
+| Workflow (file)                                        | When it runs                                                           | What it does                                                                                                                                             |
+| ------------------------------------------------------ | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CI/CD pipeline (`ci.yml`)                              | Pushes to main, pull requests, by hand, Release                        | Types, lint, formatting, build with the strict SEO check, end-to-end tests, action self-test, Docker image test, dependency review                       |
+| CodeQL security analysis (`codeql.yml`)                | Pushes to main, pull requests, weekly                                  | Code scanning of the TypeScript and the workflows                                                                                                        |
+| Copilot code review (`copilot-review.yml`)             | A pull request opens or leaves draft                                   | Requests a Copilot review, guided by `.github/copilot-instructions.md`                                                                                   |
+| Dependabot updates (`.github/dependabot.yml`)          | Weekly                                                                 | Pull requests for npm, GitHub Actions and Docker base image updates                                                                                      |
+| Dependabot auto-merge (`dependabot-auto-merge.yml`)    | Dependabot pull requests                                               | Auto-merges patch and minor npm and Actions updates once the required checks pass                                                                        |
+| Dependency updates (`dependency-updates.yml`)          | Weekly, by hand                                                        | Refreshes the lock file, applies `npm audit fix`, updates the schema.org vocabulary, opens one pull request                                              |
+| Release (`release.yml`)                                | By hand from `main`, or a `v*.*.*` tag is pushed                       | Picks or checks the version (any newer one), runs CI, tags the commit (by hand), packages the site with checksums, creates a draft                       |
+| Deploy production check (`deploy-production.yml`)      | Push to `main` (once Vercel reports it deployed), a promotion, by hand | Waits for Vercel's "Vercel" commit status, then checks the live site: every page, headers, cache rules, redirects, 404, the contact function, site files |
+| Publish images to Docker Hub (`publish-dockerhub.yml`) | A release is published, by hand                                        | Pushes the nginx image for amd64 and arm64, with provenance and SBOM                                                                                     |
+| Publish to GitHub Packages (`publish-ghcr.yml`)        | A release is published, by hand                                        | Pushes the same image to `ghcr.io`, with a provenance attestation                                                                                        |
+| Publish Marketplace (`publish-marketplace.yml`)        | A release is published, by hand                                        | Checks `action.yml`, runs the action, moves the major tag (`v1`)                                                                                         |
 
 Every third-party action is pinned to a commit SHA, every job has the least
 permissions it needs, and pull requests from forks never run with secrets.
