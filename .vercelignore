@@ -1,0 +1,22 @@
+# Files the Vercel CLI must never upload. The CLI does not read .gitignore.
+
+# Private source files: the original CV and photo
+docs/
+
+# Local builds, reports and tooling
+out/
+.next/
+node_modules/
+seo-report/
+test-results/
+playwright-report/
+blob-report/
+.idea/
+.vscode/
+*.log
+.DS_Store
+
+# Secrets
+.env
+.env.*
+!.env.example
