@@ -4,6 +4,7 @@ import { FileText, Menu, X } from "lucide-react";
 import { useRef } from "react";
 import { profile } from "@/content/profile";
 import { ButtonLink } from "@/components/ui/ButtonLink";
+import { ExperienceToggle } from "@/components/navigation/ExperienceToggle";
 import { Logo } from "./Logo";
 import { NavList } from "./NavList";
 import { SocialLinks } from "./SocialLinks";
@@ -32,6 +33,8 @@ export function MobileMenu() {
       <dialog
         ref={dialogRef}
         aria-label="Site menu"
+        // Wheel scrolling inside the menu scrolls the menu, not the page behind it.
+        data-lenis-prevent
         className="m-0 h-dvh max-h-none w-full max-w-none bg-bg p-0 text-fg"
         onClick={(event) => {
           // A click on the dialog itself (not its content) closes it.
@@ -55,7 +58,7 @@ export function MobileMenu() {
             </button>
           </div>
 
-          <NavList large onNavigate={close} className="mt-6" />
+          <NavList variant="menu" onNavigate={close} className="mt-6" />
 
           <div className="mt-auto flex flex-col gap-5 pt-10">
             <ButtonLink
@@ -67,7 +70,10 @@ export function MobileMenu() {
             >
               {profile.cv.label}
             </ButtonLink>
-            <SocialLinks large className="gap-2" />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <SocialLinks large className="gap-2" />
+              <ExperienceToggle labelled className="min-h-12" />
+            </div>
           </div>
         </div>
       </dialog>
