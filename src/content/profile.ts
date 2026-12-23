@@ -2,7 +2,7 @@ import type { Profile } from "@/types/content";
 
 /**
  * Sources: CV (docs/, March 2026), GitHub profile, Medium articles, and
- * Nadeesha's answers on 22 December 2026.
+ * Nadeesha's answers on 22 and 23 December 2026.
  */
 
 const ARTICLE_JSON_LD =
@@ -23,6 +23,9 @@ export const profile: Profile = {
     github: "https://github.com/NadeeshaMedagama",
     linkedin: "https://www.linkedin.com/in/nadeesha-medagama-5aa827287/",
     medium: "https://medium.com/@nadeeshamedagama",
+    // Added at Nadeesha's request on 23 December 2026, for the footer.
+    instagram: "https://www.instagram.com/nadeesha_medagama/",
+    facebook: "https://www.facebook.com/nadeesha.medagama/",
   },
   // Nadeesha's own copy on Google Drive, so it can be updated without a redeploy.
   cv: {

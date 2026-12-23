@@ -6,14 +6,22 @@
  * 'unsafe-inline' in script-src is required: a Next.js static export inlines
  * its hydration data, and the theme script runs inline before first paint.
  * React style attributes need it in style-src.
+ *
+ * The one third party: Cloudflare Turnstile, the contact form's spam check,
+ * which needs its script and its challenge frame from challenges.cloudflare.com
+ * (Cloudflare's documented policy). The form loads it only once a visitor
+ * starts filling it in.
  */
+const TURNSTILE = "https://challenges.cloudflare.com";
+
 export const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  `script-src 'self' 'unsafe-inline' ${TURNSTILE}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "font-src 'self'",
   "connect-src 'self'",
+  `frame-src ${TURNSTILE}`,
   "manifest-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",

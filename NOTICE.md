@@ -1,7 +1,8 @@
 # Notice
 
-The code in this repository is released under the MIT License (see `LICENSE`).
-That includes the SEO and schema check and the GitHub Action in `action.yml`.
+The code in this repository is released under the MIT License, in
+[LICENSE.md](LICENSE.md). That includes the SEO and schema check and the GitHub
+Action in `action.yml`.
 
 The MIT License does not cover the personal content of the site. It is
 copyright 2026 Nadeesha Medagama, all rights reserved:

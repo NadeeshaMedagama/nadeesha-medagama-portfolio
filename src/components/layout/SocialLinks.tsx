@@ -1,16 +1,40 @@
 import { Mail } from "lucide-react";
 import { profile } from "@/content/profile";
-import { GitHubIcon, LinkedInIcon, MediumIcon } from "@/components/ui/BrandIcons";
+import {
+  FacebookIcon,
+  GitHubIcon,
+  InstagramIcon,
+  LinkedInIcon,
+  MediumIcon,
+} from "@/components/ui/BrandIcons";
 import { cn } from "@/lib/cn";
 
-const links = [
+const work = [
   { href: profile.social.github, label: "GitHub", Icon: GitHubIcon },
   { href: profile.social.linkedin, label: "LinkedIn", Icon: LinkedInIcon },
   { href: profile.social.medium, label: "Medium", Icon: MediumIcon },
 ];
 
-/** GitHub, LinkedIn, Medium and email as icon buttons. */
-export function SocialLinks({ className, large = false }: { className?: string; large?: boolean }) {
+/** Personal profiles, shown in the footer only. */
+const personal = [
+  { href: profile.social.instagram, label: "Instagram", Icon: InstagramIcon },
+  { href: profile.social.facebook, label: "Facebook", Icon: FacebookIcon },
+];
+
+/**
+ * GitHub, LinkedIn, Medium and email as icon buttons; with `personal`, also
+ * Instagram and Facebook (the footer).
+ */
+export function SocialLinks({
+  className,
+  large = false,
+  personal: withPersonal = false,
+}: {
+  className?: string;
+  large?: boolean;
+  personal?: boolean;
+}) {
+  const links = withPersonal ? [...work, ...personal] : work;
   const button = cn(
     "inline-flex items-center justify-center rounded-lg text-muted transition-colors hover:bg-sunken hover:text-fg",
     large ? "size-12 border border-rule" : "size-10",

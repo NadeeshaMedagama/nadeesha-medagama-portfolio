@@ -8,6 +8,8 @@ import { Projects } from "@/components/sections/Projects";
 import { Research } from "@/components/sections/Research";
 import { Skills } from "@/components/sections/Skills";
 import { Writing } from "@/components/sections/Writing";
+import { ImmersiveWorld } from "@/components/immersive/ImmersiveWorld";
+import { ScrollChoreography } from "@/components/immersive/ScrollChoreography";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { pageMetadata } from "@/lib/seo/metadata";
 import { homeSeoPage } from "@/lib/seo/pages";
@@ -21,12 +23,15 @@ export default function HomePage() {
   return (
     <>
       <JsonLd graph={profilePageGraph(seo)} />
+      {/* The 3D world behind the page (immersive view only) and the page's scroll motion. */}
+      <ImmersiveWorld />
+      <ScrollChoreography />
       <Hero />
       <About />
       <Experience />
       <Projects />
-      <Research />
       <Skills />
+      <Research />
       <Education />
       <Writing />
       <Contact />

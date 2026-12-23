@@ -8,7 +8,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { getProject } from "@/content/projects";
-import { SectionHeader } from "@/components/ui/SectionHeader";
+import { BEAT } from "@/lib/immersive/layout";
+import { ChapterHeader } from "./ChapterHeader";
 
 const interests: {
   title: string;
@@ -51,7 +52,11 @@ const interests: {
   },
 ];
 
-/** Research: AdaptUI (ongoing, described at a high level only) and the interests behind the work. */
+/**
+ * Chapter 05. AdaptUI (ongoing, described at a high level only) and the
+ * interests behind the work. In the immersive view the camera holds on an
+ * illustration of an adapting interface: no data, results or study material.
+ */
 export function Research() {
   const adaptui = getProject("adaptui");
   if (!adaptui) return null;
@@ -60,23 +65,25 @@ export function Research() {
     <section
       id="research"
       aria-labelledby="research-heading"
-      className="border-t border-rule section-pad"
+      data-beat={BEAT.research}
+      className="chapter"
     >
       <div className="container-page">
-        <SectionHeader id="research" title="Research">
+        <ChapterHeader id="research" kicker="Research" title="Explore. Investigate. Improve.">
           <p>
             Alongside my degree, I contribute engineering work to research at CogNet Lab. The
             research is ongoing, so this section describes my contribution, not results.
           </p>
-        </SectionHeader>
+        </ChapterHeader>
 
         <article
+          data-reveal
           aria-labelledby="research-adaptui"
-          className="mt-12 grid overflow-hidden card lg:grid-cols-12"
+          className="panel mt-12 grid overflow-hidden lg:grid-cols-12 immersive:max-w-[46rem] immersive:lg:grid-cols-1"
         >
-          <div className="p-6 sm:p-8 lg:col-span-7">
+          <div className="p-6 sm:p-8 lg:col-span-7 immersive:lg:col-span-1">
             <p className="flex flex-wrap items-center gap-x-3 gap-y-2 meta text-muted">
-              <span className="rounded-full bg-accent-soft px-2.5 py-0.5 font-semibold text-accent">
+              <span className="rounded-full border border-glow/50 bg-accent-soft px-2.5 py-0.5 font-semibold text-accent">
                 {adaptui.status}
               </span>
               <span>
@@ -105,7 +112,7 @@ export function Research() {
             </p>
           </div>
 
-          <div className="border-t border-rule bg-sunken p-6 sm:p-8 lg:col-span-5 lg:border-t-0 lg:border-l">
+          <div className="border-t border-rule bg-sunken p-6 sm:p-8 lg:col-span-5 lg:border-t-0 lg:border-l immersive:lg:col-span-1 immersive:lg:border-t immersive:lg:border-l-0">
             <h4 className="font-bold">My engineering contribution</h4>
             <ul className="mt-4 flex flex-col gap-3">
               {adaptui.caseStudy?.contribution?.individual.map((item) => (
@@ -121,10 +128,12 @@ export function Research() {
           </div>
         </article>
 
-        <h3 className="mt-16 heading-card text-2xl">Interests behind the work</h3>
+        <h3 data-reveal className="mt-16 heading-card text-2xl">
+          Interests behind the work
+        </h3>
         <ul className="mt-6 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
           {interests.map(({ title, body, Icon, evidence }) => (
-            <li key={title} className="flex flex-col card p-6">
+            <li key={title} data-reveal className="panel flex flex-col p-6">
               <span
                 aria-hidden
                 className="inline-flex size-10 items-center justify-center rounded-xl bg-accent-soft text-accent"

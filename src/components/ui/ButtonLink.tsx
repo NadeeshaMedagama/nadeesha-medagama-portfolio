@@ -37,7 +37,7 @@ export function ButtonLink({
 
   if (external) {
     return (
-      <a href={href} target="_blank" rel="noopener noreferrer" className={classes}>
+      <a href={href} target="_blank" rel="noopener noreferrer" className={classes} data-magnetic>
         {icon}
         {children}
         <ArrowUpRight aria-hidden className="size-4" />
@@ -48,7 +48,7 @@ export function ButtonLink({
 
   if (href.startsWith("mailto:")) {
     return (
-      <a href={href} className={classes}>
+      <a href={href} className={classes} data-magnetic>
         {icon}
         {children}
       </a>
@@ -62,6 +62,7 @@ export function ButtonLink({
       href={href}
       prefetch={href === "/" || href.startsWith("/#") ? false : undefined}
       className={classes}
+      data-magnetic
     >
       {icon}
       {children}
