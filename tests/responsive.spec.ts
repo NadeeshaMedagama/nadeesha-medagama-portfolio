@@ -32,6 +32,43 @@ test.describe("responsive layout", () => {
     await expect(page.getByRole("button", { name: "Menu" })).toBeVisible();
   });
 
+  test("the More projects cards stay clear of the archive", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("experience", "standard"));
+    await page.goto("/");
+    const projects = page.locator("#projects");
+    const last = projects.getByRole("article", { name: "AWS and Kubernetes labs" });
+    const archive = projects.getByRole("heading", { name: "Archive", exact: true });
+    await expect(last).toBeVisible();
+
+    for (const width of [390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const archiveTop = (await archive.boundingBox())!.y;
+      for (const card of await projects.getByRole("article").all()) {
+        const box = (await card.boundingBox())!;
+        expect(box.y + box.height, `${width}px: a card's bottom edge`).toBeLessThan(archiveTop);
+      }
+    }
+  });
+
+  // Safari draws frosted or animated elements inside CSS columns in the wrong
+  // column (NovaLearn landed behind the archive), though it reports the right
+  // position for them. Chrome does not, so this checks for the cause instead.
+  test("no card is laid out with CSS columns", async ({ page }) => {
+    await page.goto("/");
+    const inColumns = await page.locator(".panel, [data-reveal]").evaluateAll((elements) =>
+      elements
+        .filter((element) => {
+          for (let node = element.parentElement; node; node = node.parentElement) {
+            const { columnCount, columnWidth } = getComputedStyle(node);
+            if (columnCount !== "auto" || columnWidth !== "auto") return true;
+          }
+          return false;
+        })
+        .map((element) => element.textContent!.trim().slice(0, 40)),
+    );
+    expect(inColumns).toEqual([]);
+  });
+
   test("touch targets in the masthead are at least 44px", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");

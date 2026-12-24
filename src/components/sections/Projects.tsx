@@ -16,6 +16,8 @@ import { ChapterHeader } from "./ChapterHeader";
 export function Projects() {
   const featured = projects.filter((project) => project.featured);
   const more = projects.filter((project) => !project.featured && project.category !== "Research");
+  const half = Math.ceil(more.length / 2);
+  const columns = [more.slice(0, half), more.slice(half)];
 
   return (
     <section id="projects" aria-labelledby="projects-heading" className="chapter">
@@ -38,11 +40,19 @@ export function Projects() {
           <h3 data-reveal className="heading-card text-2xl">
             More projects
           </h3>
-          {/* Two columns that fill top to bottom, so cards without a visual leave no gaps. */}
-          <div className="mt-6 gap-6 *:mb-6 *:break-inside-avoid md:columns-2">
-            {more.map((project) => (
-              <div key={project.slug} data-reveal>
-                <ProjectCard project={project} />
+          {/*
+           * Two columns that fill top to bottom, so cards without a visual leave no gaps.
+           * Real elements, not CSS columns: Safari draws the frosted, animated cards of
+           * the second CSS column below the first one, behind the archive.
+           */}
+          <div className="mt-6 grid grid-cols-1 items-start gap-6 md:grid-cols-2">
+            {columns.map((column, index) => (
+              <div key={index} className="flex min-w-0 flex-col gap-6">
+                {column.map((project) => (
+                  <div key={project.slug} data-reveal>
+                    <ProjectCard project={project} />
+                  </div>
+                ))}
               </div>
             ))}
           </div>
