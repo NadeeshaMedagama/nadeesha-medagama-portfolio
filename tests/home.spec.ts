@@ -87,7 +87,7 @@ test.describe("home page", () => {
     const cv = page.getByRole("link", { name: /^View CV/ }).first();
     await expect(cv).toHaveAttribute(
       "href",
-      /^https:\/\/drive\.google\.com\/file\/d\/1VclOgGRohuJR4yGfcRzMbSEnOadTfd4B\//,
+      /^https:\/\/drive\.google\.com\/file\/d\/1f3nLzimh_N_tuHoFph6xW_oaBbeawDE2\//,
     );
     await expect(cv).toHaveAttribute("target", "_blank");
   });
