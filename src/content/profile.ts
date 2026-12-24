@@ -32,7 +32,7 @@ export const profile: Profile = {
   },
   // Nadeesha's own copy on Google Drive, so it can be updated without a redeploy.
   cv: {
-    href: "https://drive.google.com/file/d/1VclOgGRohuJR4yGfcRzMbSEnOadTfd4B/view?usp=sharing",
+    href: "https://drive.google.com/file/d/1f3nLzimh_N_tuHoFph6xW_oaBbeawDE2/view?usp=sharing",
     label: "View CV",
   },
   disciplines: [
