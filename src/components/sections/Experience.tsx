@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 import { ChapterHeader } from "./ChapterHeader";
 
 /**
- * Chapter 02. Roles, newest first. In the immersive view each role is its own
+ * Chapter 02. Roles, in content order. In the immersive view each role is its own
  * beat: the camera follows the light path to that role's node, which lights up
  * while the card is read.
  */

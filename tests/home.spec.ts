@@ -105,6 +105,49 @@ test.describe("home page", () => {
     await expect(page.locator("#experience")).toContainText("Nov – Dec 2026");
   });
 
+  test("Experience shows WSO2 as 01 and Ranga Technologies as 02", async ({ page }) => {
+    await page.goto("/");
+    const roles = page.locator("#experience [data-beat]");
+    await expect(roles.nth(0)).toHaveText(/^01.*WSO2 LLC/);
+    await expect(roles.nth(1)).toHaveText(/^02.*Ranga Technologies/);
+  });
+
+  // The words of a title rise from behind a clip edge, which must never cut the
+  // letters themselves: the tails of g, p and y, or the right side of s and e.
+  // Without JavaScript the words are at rest and there is no 3D scene to load.
+  test.describe("chapter titles", () => {
+    test.use({ javaScriptEnabled: false });
+
+    for (const view of ["immersive", "standard"]) {
+      test(`show every letter whole in the ${view} view`, async ({ page }) => {
+        await page.goto("/");
+        // Not addStyleTag: it waits for a load event, which needs JavaScript.
+        await page.evaluate((value) => {
+          document.documentElement.dataset.experience = value;
+          document.head.appendChild(document.createElement("style")).textContent = `
+            body * { visibility: hidden }
+            [data-word] { visibility: visible; text-shadow: none !important }
+            .unclipped [data-words] * { overflow: visible !important; clip-path: none !important }`;
+        }, view);
+        const toggleClip = () =>
+          page.evaluate(() => void document.documentElement.classList.toggle("unclipped"));
+
+        const titles = await page.locator("main [data-words]").all();
+        expect(titles).toHaveLength(HOME_SECTIONS.length);
+        for (const title of titles) {
+          await title.scrollIntoViewIfNeeded();
+          const { x, y, width, height } = (await title.boundingBox())!;
+          const clip = { x: x - 16, y: y - 16, width: width + 32, height: height + 32 };
+          const shown = await page.screenshot({ clip });
+          await toggleClip();
+          const whole = await page.screenshot({ clip });
+          await toggleClip();
+          expect(shown.equals(whole), `"${await title.textContent()}" is not cut`).toBe(true);
+        }
+      });
+    }
+  });
+
   // Every panel on the page takes its colour from the theme: nothing stays dark
   // in the light theme, or light in the dark theme.
   for (const theme of ["light", "dark"] as const) {

@@ -67,7 +67,7 @@ contain copy about Nadeesha, so most updates touch one file.
 | File                        | Holds                                                      |
 | --------------------------- | ---------------------------------------------------------- |
 | `src/content/profile.ts`    | Name, role, introduction, biography, links, CV, principles |
-| `src/content/experience.ts` | Roles, newest first                                        |
+| `src/content/experience.ts` | Roles, in the order the page shows them                    |
 | `src/content/projects.ts`   | Projects, case studies and the archive table               |
 | `src/content/skills.ts`     | Skill groups, marked hands-on or working knowledge         |
 | `src/content/education.ts`  | Education, certifications and community roles              |

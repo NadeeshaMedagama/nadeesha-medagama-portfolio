@@ -49,8 +49,14 @@ export function ChapterHeader({
       <h2 id={`${id}-heading`} data-words className="mt-4 chapter-title">
         {words.map((word, index) => (
           <span key={index}>
-            {/* Each word in a clipping box, so it can rise into view. */}
-            <span className="inline-block overflow-hidden pb-[0.08em] align-bottom">
+            {/*
+              In the immersive view each word rises into sight past this box's clip
+              edge. The title is set tighter than its letters, so the clip reaches
+              outside the box: below it for the tails of g, p and y, and to the right
+              for letters such as s and e. The top stays under the tails of the line
+              above, so this word's halo on small screens never dims them.
+            */}
+            <span className="inline-block pb-[0.08em] align-bottom immersive:[clip-path:inset(0.07em_-0.1em_-0.1em_-0.05em)]">
               <span data-word className="inline-block">
                 {word}
               </span>
